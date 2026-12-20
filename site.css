@@ -113,3 +113,17 @@
   letter-spacing: 0;
   line-height: 1.03;
 }
+
+/* Cierre con la misma pareja tipográfica que la portada. */
+.invitation .invite-footer .editorial-name {
+  color: #833641;
+  font: 400 clamp(45px, 10vw, 66px)/1.1 'Carattere', 'Segoe Script', Georgia, cursive;
+  margin: 8px 0 12px;
+}
+.invitation .invite-footer > p {
+  color: #745048;
+  font: italic 400 clamp(19px, 4vw, 24px)/1.4 'Bodoni Moda', Georgia, serif;
+  max-width: 36ch;
+  margin-inline: auto;
+  text-wrap: balance;
+}
