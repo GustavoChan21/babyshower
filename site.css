@@ -420,3 +420,10 @@
 .section-order-actions .outline-button { padding:5px 9px; font-size:12px; }
 .section-order-actions button:disabled { opacity:.5; cursor:default; }
 .section-order-status { font-size:13px; color:#72534d; min-height:1.3em; margin:8px 0; }
+
+/* Ajuste individual del regalo en el formulario de invitado */
+.guest-gift-setting { border:1px solid #edd8d3; border-radius:11px; padding:10px 11px; margin:12px 0; background:#fff9f4; }
+.guest-gift-toggle { display:flex; align-items:flex-start; gap:8px; width:fit-content; color:#78454a; font-size:14px; font-weight:700; cursor:pointer; line-height:1.35; }
+.guest-gift-toggle input { accent-color:#9b565b; flex:none; margin:2px 0 0; }
+.guest-gift-setting .gift-setting-note { margin:6px 0 0; }
+.guest-cell .guest-gift-hidden { color:#79464c; font-weight:600; }

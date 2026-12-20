@@ -65,6 +65,8 @@ create table if not exists public.lia_guests (
  answered_at timestamptz,
  check((status='yes' and attendees between 1 and passes) or (status in ('no','pending') and attendees=0))
 );
+alter table public.lia_guests add column if not exists gift_visible boolean not null default true;
+
 alter table public.lia_event enable row level security;
 alter table public.lia_guests enable row level security;
 revoke all on public.lia_event, public.lia_guests from public, anon, authenticated;
@@ -98,7 +100,7 @@ begin
  select * into g from public.lia_guests where token=p_token;
  if not found then return jsonb_build_object('valid',false,'generic',false,'event',payload,'guest',null); end if;
  payload := payload || jsonb_build_object('venue',e.venue,'address',e.address,'map_url',e.map_url);
- if e.gift_enabled and e.gift_card ~ '^[0-9]{16}$' then
+ if g.gift_visible and e.gift_enabled and e.gift_card ~ '^[0-9]{16}$' then
   payload := payload || jsonb_build_object('gift_enabled',true,'gift_card',e.gift_card,
     'gift_recipient',e.gift_recipient,'gift_bank',e.gift_bank,'gift_message',e.gift_message);
  end if;

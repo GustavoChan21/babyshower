@@ -44,3 +44,10 @@ La invitación abre en una portada con sobre. La música intenta comenzar al car
 En **Configuración → Orden de la invitación**, mueve las secciones con **Subir** o **Bajar** y guarda. El orden inicial pone **Un detalle para Lía** inmediatamente antes de **Confirmación de asistencia**. El sobre se conserva como entrada y las secciones ocultas mantienen su posición configurada.
 
 La actualización usa el campo `section_order`. Ejecuta el archivo SQL incluido si instalas la invitación en otro proyecto.
+
+
+## Regalo por invitación
+
+En **Control de invitados**, crea o edita la invitación y ajusta **Mostrar «Regalo por transferencia»**. El cambio corresponde solo al enlace guardado. Los enlaces existentes incluyen el regalo si está activo en la configuración general, salvo los que marques para ocultarlo. Un enlace que lo oculta no recibe el número de tarjeta ni otros datos de transferencia. Si desactivas el regalo en la configuración general se oculta en todos los enlaces.
+
+Esta actualización agrega el campo `gift_visible` a la tabla de invitados. En el proyecto de Lía la migración ya está aplicada. Para otro proyecto, ejecuta el SQL incluido.
