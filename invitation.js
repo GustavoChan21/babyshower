@@ -1,4 +1,4 @@
-import {$,rpc,DEFAULT_EVENT,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js?v=20261220-2';
+import {$,rpc,DEFAULT_EVENT,DEFAULT_GIFT_MESSAGE,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js?v=20261220-8';
 let event={...DEFAULT_EVENT},guest=null,token='',choice=null,loading=false;
 const query=new URLSearchParams(location.search);
 const initialHash=location.hash.slice(1);
@@ -18,7 +18,49 @@ function renderEvent(){const name=displayBabyName();text('baby',name);$('baby').
  updateMedia();
  tick();
 }
-function renderGuest(){show('greeting',!!guest);show('hero-date',!guest);show('invite-state',!guest);show('rsvp-form',!!guest);if(!guest)return;
+function clearGift() {
+  show('gift-section', false);
+  for (const id of ['gift-message','gift-number','gift-recipient','gift-bank','gift-copy-status']) text(id, '');
+  show('gift-copy-status', false);
+}
+
+function renderGift() {
+  clearGift();
+  if (!guest || event.gift_enabled !== true || !/^[0-9]{16}$/.test(event.gift_card || '')) return;
+
+  text('gift-message', event.gift_message || DEFAULT_GIFT_MESSAGE);
+  text('gift-number', event.gift_card.match(/.{4}/g).join(' '));
+  text('gift-recipient', event.gift_recipient);
+  text('gift-bank', event.gift_bank);
+  show('gift-recipient-row', Boolean(event.gift_recipient));
+  show('gift-bank-row', Boolean(event.gift_bank));
+  show('gift-details', Boolean(event.gift_recipient || event.gift_bank));
+  show('gift-section', true);
+}
+
+$('copy-gift-card').addEventListener('click', async () => {
+  if (!guest || $('gift-section').hidden) return;
+  const card = event.gift_card;
+  let feedback;
+  try {
+    await navigator.clipboard.writeText(card);
+    feedback = 'Número copiado.';
+  } catch {
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      range.selectNodeContents($('gift-number'));
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    feedback = 'Puedes copiar el número directamente de la tarjeta.';
+  }
+  if (!guest || $('gift-section').hidden || card !== event.gift_card) return;
+  text('gift-copy-status', feedback);
+  show('gift-copy-status', true);
+});
+
+function renderGuest(){text('envelope-guest',guest?'Para '+guest.name:'');show('envelope-guest',!!guest);renderGift();show('greeting',!!guest);show('hero-date',!guest);show('invite-state',!guest);show('rsvp-form',!!guest);if(!guest)return;
  text('cover-guest-name', guest.name);
  text('cover-guest-passes', guest.passes + (guest.passes === 1 ? ' pase reservado' : ' pases reservados'));
  text('guest-name',guest.name);text('guest-passes',guest.passes+' '+(guest.passes===1?'persona reservada':'personas reservadas')+' para ti.');
@@ -40,6 +82,7 @@ function setupScrollTransitions() {
     '.section-flower', '.section-kicker', '.content-section > h2', '.subtitle',
     '.count-unit', '.count-unit > *', '.details-grid > article',
     '.details-grid > article > *', '#event-video', '.response-card',
+    '.gift-message', '.gift-card', '.gift-card > *', '.gift-details > div',
     '.response-card > *', '.rsvp-name > *', '.choice-grid > *',
     '#footer-flight', '.invite-footer > span', '.invite-footer > h2', '.invite-footer > p'
   ].join(', ');
@@ -126,7 +169,8 @@ let musicPausedByGuest = false;
 let playbackAttempt;
 
 function updateMusicButton() {
-  text('music-state', music.paused ? 'Toca para escuchar' : 'Música sonando');
+  text('music-state', music.paused ? 'Reproducir música' : 'Pausar música');
+  musicButton.classList.toggle('is-playing', !music.paused);
   text('music-toggle', music.paused ? '♫' : 'Ⅱ');
   musicButton.setAttribute('aria-label', music.paused ? 'Reproducir música' : 'Pausar música');
 }
@@ -175,7 +219,7 @@ musicButton.addEventListener('click', () => {
 });
 
 function startMusicOnInteraction(event) {
-  if (event.target.closest?.('#player, #event-video')) return;
+  if ($('invitation-content').hidden || event.target.closest?.('#player, #event-video')) return;
   playMusic();
 }
 
@@ -223,11 +267,30 @@ function renderCalendarLink() {
 // Revalidar el código aunque se cambie solo el fragmento en la misma pestaña.
 window.addEventListener('hashchange',()=>{
  if(location.hash.slice(1)!==initialHash){
-   guest=null;token='';show('rsvp-form',false);show('greeting',false);
+   guest=null;token='';clearGift();show('rsvp-form',false);show('greeting',false);
    text('venue','');text('address','');show('maps',false);
    $('calendar').removeAttribute('href');show('calendar',false);location.reload();
  }
 });
+function openEnvelope() {
+  const openButton = $('open-envelope');
+  if (openButton.getAttribute('aria-expanded') === 'true') return;
+
+  // Reintenta dentro del toque si el navegador bloqueó la reproducción inicial.
+  playMusic();
+  openButton.setAttribute('aria-expanded', 'true');
+  $('envelope-home').classList.add('is-opening');
+  const reveal = () => {
+    show('envelope-home', false);
+    show('invitation-content', true);
+    window.scrollTo({top:0, behavior:'instant'});
+    $('invitation-heading').focus({preventScroll:true});
+    setupScrollTransitions();
+  };
+  if (reducedMotion.matches) reveal();
+  else setTimeout(reveal, 720);
+}
+
+$('open-envelope').addEventListener('click', openEnvelope);
 init().then(playMusic);
-setupScrollTransitions();
 setInterval(tick,1000);

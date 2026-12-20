@@ -30,3 +30,11 @@ Solo si cambias de proyecto, ejecuta supabase.sql en el editor SQL del nuevo pro
 ## Comprobación tras publicar
 
 Crea un invitado de prueba. Abre su enlace en una ventana privada, prueba el audio, confirma la asistencia, recarga y revisa los asistentes en el panel. Cambia la respuesta a negativa. Regenera el enlace y verifica que el anterior ya no acepte respuestas. Al terminar puedes retirar el registro de prueba.
+
+## Regalo opcional
+
+En el panel, abre Configuración → Regalo por transferencia. Agrega los 16 dígitos de la tarjeta VISA receptora, el mensaje y, si deseas, el titular y el banco. Activa la opción y guarda. Solo quienes tengan un enlace válido verán esos datos y podrán copiarlos. Cualquier persona con quien reenvíen un enlace válido también podrá consultar la sección. Usa una tarjeta habilitada para recibir transferencias y omite el CVV, la fecha de vencimiento y el NIP.
+
+Esta versión agrega cinco campos de regalo a la configuración del evento. En el proyecto de Lía la migración ya está aplicada. Para otro proyecto, ejecuta el SQL incluido siguiendo las instrucciones de instalación.
+
+La invitación abre en una portada con sobre. La música intenta comenzar al cargar el enlace. Si el navegador bloquea la reproducción automática con sonido, se reintenta al tocar «Abrir invitación».

@@ -38,6 +38,13 @@ create table if not exists public.lia_event (
  hero_design text not null default 'esquinas' check(hero_design in ('esquinas','sentados','abrazo','globos')),
  updated_at timestamptz not null default now()
 );
+alter table public.lia_event
+ add column if not exists gift_enabled boolean not null default false,
+ add column if not exists gift_card text not null default '' check((gift_card = '' and not gift_enabled) or gift_card ~ '^[0-9]{16}$'),
+ add column if not exists gift_recipient text not null default '' check(char_length(gift_recipient) <= 120),
+ add column if not exists gift_bank text not null default '' check(char_length(gift_bank) <= 80),
+ add column if not exists gift_message text not null default '' check(char_length(gift_message) <= 700);
+
 insert into public.lia_event(id,baby,event_date,event_time,message) values(1,'Lia Sheccid','2027-01-04','17:00','Una dulce aventura está por comenzar. Acompáñanos a celebrar la llegada de nuestra pequeña, entre flores, miel y mucho amor.') on conflict(id) do nothing;
 
 create table if not exists public.lia_guests (
@@ -86,6 +93,10 @@ begin
  select * into g from public.lia_guests where token=p_token;
  if not found then return jsonb_build_object('valid',false,'generic',false,'event',payload,'guest',null); end if;
  payload := payload || jsonb_build_object('venue',e.venue,'address',e.address,'map_url',e.map_url);
+ if e.gift_enabled and e.gift_card ~ '^[0-9]{16}$' then
+  payload := payload || jsonb_build_object('gift_enabled',true,'gift_card',e.gift_card,
+    'gift_recipient',e.gift_recipient,'gift_bank',e.gift_bank,'gift_message',e.gift_message);
+ end if;
  return jsonb_build_object('valid',true,'generic',false,'event',payload,
  'guest',jsonb_build_object('name',g.name,'passes',g.passes,'status',g.status,'attendees',g.attendees,'message',g.message));
 end
