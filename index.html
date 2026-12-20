@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https: blob:; connect-src 'self' https://nidwabohuzimqggskkjz.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>Lia Sheccid · Baby Shower</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261220-2">
+<title>Lia Sheccid · Baby Shower</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261220-4">
 </head>
 <body>
 <main class="invitation">
@@ -13,14 +13,18 @@
 <section class="hero hero-design-esquinas" id="cover" data-section-entry="up">
  <div class="hero-art art-top" aria-hidden="true" id="canopy"></div><div id="hero-top"></div>
  <div class="hero-content"><div class="eyebrow"><span></span> UNA DULCE AVENTURA <span></span></div><p class="invitation-intro">Te invitamos al</p><h1>Baby Shower</h1><h2 id="baby">Lia Sheccid</h2>
- <div class="floral-rule" aria-hidden="true"><span></span><b>✿</b><span></span></div><p id="greeting" class="guest-greeting" hidden></p><p id="hero-date" class="hero-date"></p><p class="hero-message" id="event-message"></p><a href="#rsvp" data-scroll="rsvp" class="rose-button">Confirmar asistencia ♡</a>
+ <div class="floral-rule" aria-hidden="true"><span></span><b>✿</b><span></span></div><p id="greeting" class="guest-greeting" hidden>
+  <span class="guest-label">Para</span>
+  <strong id="cover-guest-name"></strong>
+  <span id="cover-guest-passes" class="guest-passes"></span>
+ </p><p id="hero-date" class="hero-date"></p><p class="hero-message" id="event-message"></p><a href="#rsvp" data-scroll="rsvp" class="rose-button">Confirmar asistencia ♡</a>
  </div><div id="hero-stage"></div><div class="hero-footer">✿ Con todo nuestro cariño ✿</div>
 </section>
 <section class="countdown content-section animated-section" data-section-entry="up"><div data-friends="bear,piglet"></div><p class="section-kicker">CADA DÍA MÁS CERCA</p><h2>El gran día está por llegar</h2>
 <div class="count-grid"><div class="count-unit"><strong id="days">--</strong><span>Días</span></div><div class="count-unit"><strong id="hours">--</strong><span>Horas</span></div><div class="count-unit"><strong id="minutes">--</strong><span>Minutos</span></div><div class="count-unit"><strong id="seconds">--</strong><span>Segundos</span></div></div>
 <p class="subtitle" id="count-caption">Contamos los días para compartir nuestra alegría contigo.</p></section>
 <section class="details content-section animated-section" id="detalles" data-section-entry="down"><div data-friends="tiger,donkey"></div><div class="section-flower" aria-hidden="true">✿</div><p class="section-kicker">RESERVA LA FECHA</p><h2>Nos encantaría verte</h2>
-<div class="details-grid"><article><div class="detail-icon" aria-hidden="true">▦</div><h3>Fecha</h3><p id="event-date" class="capitalize"></p><button type="button" id="calendar" class="outline-button">Agregar al calendario</button></article><article><div class="detail-icon" aria-hidden="true">◷</div><h3>Hora</h3><p id="event-time"></p><span class="detail-note">Hora de Mérida, Yucatán</span></article><article><div class="detail-icon" aria-hidden="true">⌖</div><h3>Lugar</h3><p id="venue">Consulta tu invitación personalizada</p><span class="detail-note" id="address"></span><a id="maps" class="outline-button" target="_blank" rel="noopener noreferrer" hidden>Ver ubicación</a></article></div></section>
+<div class="details-grid"><article><div class="detail-icon" aria-hidden="true">▦</div><h3>Fecha</h3><p id="event-date" class="capitalize"></p><a id="calendar" class="outline-button" target="_blank" rel="noopener noreferrer" hidden>Agregar a Google Calendar</a></article><article><div class="detail-icon" aria-hidden="true">◷</div><h3>Hora</h3><p id="event-time"></p><span class="detail-note">Hora de Mérida, Yucatán</span></article><article><div class="detail-icon" aria-hidden="true">⌖</div><h3>Lugar</h3><p id="venue">Consulta tu invitación personalizada</p><span class="detail-note" id="address"></span><a id="maps" class="outline-button" target="_blank" rel="noopener noreferrer" hidden>Ver ubicación</a></article></div></section>
 <section class="content-section video-section animated-section" id="video-section" data-section-entry="up" hidden><div data-friends="piglet,bear"></div><p class="section-kicker">UN MOMENTO PARA RECORDAR</p><h2>Una pequeña sorpresa</h2><video id="event-video" controls playsinline preload="metadata"></video></section>
 <section class="rsvp-section content-section animated-section" id="rsvp" data-section-entry="up"><div data-friends="piglet,bear"></div><div class="section-flower" aria-hidden="true">♡</div><p class="section-kicker">TU PRESENCIA ES NUESTRO REGALO</p><h2>¿Nos acompañas?</h2>
 <div class="response-card" id="invite-state"><p id="invite-notice" role="status">Cargando invitación…</p></div>
@@ -29,6 +33,6 @@
 <footer class="invite-footer animated-footer" data-section-entry="down"><div id="footer-flight"></div><span aria-hidden="true">✿</span><h2 id="footer-name">Lia Sheccid</h2><p>Gracias por ser parte de nuestra historia.</p></footer>
 <audio id="music" loop playsinline preload="auto"></audio><div class="music-player" id="player" hidden><button class="music-toggle" id="music-toggle" aria-label="Reproducir música">♫</button><div><strong id="music-state">Música de la invitación</strong><span id="music-title"></span></div></div>
 </main>
-<script type="module" src="./invitation.js?v=20261220-2"></script>
+<script type="module" src="./invitation.js?v=20261220-4"></script>
 </body>
 </html>

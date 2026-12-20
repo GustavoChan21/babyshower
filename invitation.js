@@ -14,14 +14,15 @@ function renderEvent(){text('baby',event.baby);text('footer-name',event.baby);do
  tick();
 }
 function renderGuest(){show('greeting',!!guest);show('hero-date',!guest);show('invite-state',!guest);show('rsvp-form',!!guest);if(!guest)return;
- const g=$('greeting');g.replaceChildren(document.createTextNode('♡ Para '),el('strong','',guest.name),el('span','guest-passes',guest.passes+' '+(guest.passes===1?'pase reservado':'pases reservados')));
+ text('cover-guest-name', guest.name);
+ text('cover-guest-passes', guest.passes + (guest.passes === 1 ? ' pase reservado' : ' pases reservados'));
  text('guest-name',guest.name);text('guest-passes',guest.passes+' '+(guest.passes===1?'persona reservada':'personas reservadas')+' para ti.');
  const select=$('attendees');select.replaceChildren();for(let i=1;i<=guest.passes;i++)select.add(new Option(i+' '+(i===1?'persona':'personas'),String(i)));select.value=String(guest.attendees||guest.passes);$('guest-message').value=guest.message||'';choice=guest.status==='pending'?null:guest.status;selectChoice(choice);
  show('saved',guest.status!=='pending');if(guest.status==='yes')text('saved','✓ Asistencia confirmada · '+guest.attendees+(guest.attendees===1?' persona':' personas'));else if(guest.status==='no')text('saved','Has indicado que no podrás asistir.');
 }
 function selectChoice(value){choice=value;document.querySelectorAll('[data-answer]').forEach(btn=>{const selected=btn.dataset.answer===value;btn.classList.toggle('selected',selected);btn.setAttribute('aria-pressed',String(selected))});show('attendees-field',value==='yes');$('respond').disabled=!value||loading}
 function tick(){const h=String(event.event_time||'17:00').slice(0,5);const target=new Date(event.event_date+'T'+h+':00-06:00').getTime();if(!Number.isFinite(target))return;const d=Math.max(0,Math.floor((target-Date.now())/1000));['days','hours','minutes','seconds'].forEach((id,i)=>text(id,String([Math.floor(d/86400),Math.floor(d/3600)%24,Math.floor(d/60)%60,d%60][i]).padStart(2,'0')));text('count-caption',d===0?'¡Ha llegado el día de celebrar!':'Contamos los días para compartir nuestra alegría contigo.')}
-async function init(){setupArt();renderEvent();try{const data=await rpc('lia_invitation',{p_token:token||null});event={...DEFAULT_EVENT,...data.event};guest=data.valid?data.guest:null;renderEvent();renderGuest();if(!guest)text('invite-notice',data.generic?'Abre el enlace personalizado que recibiste para consultar tus pases y confirmar tu asistencia.':'Este enlace no es válido o ya no está disponible. Solicita un nuevo enlace a quien te invitó.')}catch{guest=null;renderGuest();text('invite-notice','No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.')} }
+async function init(){setupArt();renderEvent();try{const data=await rpc('lia_invitation',{p_token:token||null});event={...DEFAULT_EVENT,...data.event};guest=data.valid?data.guest:null;renderEvent();renderGuest();renderCalendarLink();if(!guest)text('invite-notice',data.generic?'Abre el enlace personalizado que recibiste para consultar tus pases y confirmar tu asistencia.':'Este enlace no es válido o ya no está disponible. Solicita un nuevo enlace a quien te invitó.')}catch{guest=null;renderGuest();text('invite-notice','No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.')} }
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function observeSectionEntrances() {
@@ -33,13 +34,13 @@ function observeSectionEntrances() {
         entry.target.setAttribute('data-entry-playing', '');
       }
     }
-  }, {threshold: 0.01});
+  }, {threshold: 0.01, rootMargin: '-28px 0px -56px'});
   // El margen evita reiniciar una entrada por su propio desplazamiento.
   const reset = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) entry.target.removeAttribute('data-entry-playing');
     }
-  }, {rootMargin: '64px 0px'});
+  }, {rootMargin: '88px 0px'});
   const watch = element => {
     observer.observe(element);
     reset.observe(element);
@@ -145,12 +146,41 @@ for (const type of ['play', 'pause', 'ended', 'volumechange']) {
   video.addEventListener(type, syncVideoAudio);
 }
 
-$('calendar').addEventListener('click',()=>{const t=event.event_time.slice(0,5);const start=new Date(event.event_date+'T'+t+':00-06:00');if(!Number.isFinite(start.getTime()))return;const fmt=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z/,'Z');const esc=s=>String(s||'').replaceAll('\\','\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Lia//Baby Shower//ES','BEGIN:VEVENT','UID:lia-baby-shower@invitation','DTSTAMP:'+fmt(new Date()),'DTSTART:'+fmt(start),'DTEND:'+fmt(new Date(start.getTime()+10800000)),'SUMMARY:Baby Shower de '+esc(event.baby),'LOCATION:'+esc(guest?(event.address||event.venue):''),'END:VEVENT','END:VCALENDAR'];const a=el('a');const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar'}));a.href=url;a.download='baby-shower-lia.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+function renderCalendarLink() {
+  const time = String(event.event_time || '').slice(0, 5);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(event.event_date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return;
+  const start = new Date(event.event_date + 'T' + time + ':00-06:00');
+  if (!Number.isFinite(start.getTime())) return;
+
+  // Conserva las tres horas previstas en la versión anterior de la invitación.
+  const end = new Date(start.getTime() + 3 * 60 * 60 * 1000);
+  const timezone = 'America/Merida';
+  const calendarTime = date => date.toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: 'Baby Shower de ' + event.baby,
+    dates: calendarTime(start) + '/' + calendarTime(end),
+    stz: timezone,
+    etz: timezone
+  });
+
+  const directions = guest ? $('maps').getAttribute('href') : '';
+  const location = guest ? [event.venue, event.address].filter(Boolean).join(' · ') : '';
+  if (location) params.set('location', location);
+  const details = [event.message, directions ? 'Cómo llegar: ' + directions : '']
+    .filter(Boolean).join('\n\n');
+  if (details) params.set('details', details);
+
+  $('calendar').href = 'https://calendar.google.com/calendar/r/eventedit?' + params;
+  show('calendar', true);
+}
+
 // Revalidar el código aunque se cambie solo el fragmento en la misma pestaña.
 window.addEventListener('hashchange',()=>{
  if(location.hash.slice(1)!==initialHash){
    guest=null;token='';show('rsvp-form',false);show('greeting',false);
-   text('venue','');text('address','');show('maps',false);location.reload();
+   text('venue','');text('address','');show('maps',false);
+   $('calendar').removeAttribute('href');show('calendar',false);location.reload();
  }
 });
 init().then(playMusic);
