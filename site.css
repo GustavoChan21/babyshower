@@ -143,21 +143,31 @@
   isolation:isolate;
   position:relative;
   width:min(100%, 530px);
-  padding:clamp(115px, 28vw, 148px) 18px 28px;
+  padding:clamp(101px, 29vw, 145px) 18px 28px;
   text-align:center;
   background:#fff5eb;
   border:1px solid #eccdc4;
   border-radius:24px;
   box-shadow:0 22px 68px #68344020;
 }
+/* Las flores se atenúan sobre el color crema de ambas portadas. */
+.hero .art-top,
+.envelope-art {
+  --floral-fade:linear-gradient(to bottom,
+    #000 30%, #000f 37%, #000e 50%, #000b 62%,
+    #0008 73%, #0004 84%, #0002 91%, transparent 100%);
+  -webkit-mask-image:var(--floral-fade);
+  mask-image:var(--floral-fade);
+}
+.hero .art-top { aspect-ratio:1024/330; }
+.hero .hero-content { margin-top:clamp(-37px, -3vw, -17px); }
 .envelope-art {
   position:absolute;
   z-index:-1;
   inset:0 0 auto;
-  height:clamp(106px, 31vw, 142px);
+  aspect-ratio:1024/334;
   background:url('./invitacion.png') top center / 100% auto no-repeat;
   border-radius:24px 24px 0 0;
-  mask-image:linear-gradient(#000 52%,transparent);
 }
 .envelope-intro {
   color:#75484b;
@@ -194,32 +204,49 @@
   background:#f1cabd;
   box-shadow:0 14px 24px #804d4c29;
 }
-.envelope-paper::before {
-  content:"";
+.envelope-letter {
   position:absolute;
-  inset:11% 8%;
-  border-radius:4px;
-  background:#fff5e6;
-  border:1px solid #ebcab7;
+  z-index:1;
+  inset:13% 9% 6%;
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  gap:2px;
+  padding:8px;
+  border:1px solid #e6c2b5;
+  outline:1px solid #edcec1;
+  outline-offset:-7px;
+  border-radius:6px;
+  background:radial-gradient(ellipse at top left,#fce7dc,transparent 53%), #fff8ee;
+  color:#833641;
+  box-shadow:0 5px 16px #70304227;
+  transform:translateY(16%) scale(.96);
+  opacity:0;
 }
+.envelope-letter span {
+  font:italic 400 clamp(15px, 3.6vw, 21px)/1.1 'Bodoni Moda', Georgia, serif;
+}
+.envelope-letter strong { font:400 clamp(28px, 6.5vw, 40px)/1.06 'Carattere', Georgia, cursive; }
+.envelope-letter i { font:12px/1 Georgia, serif; }
 .envelope-pocket,.envelope-flap {
   position:absolute;
   inset:0;
   border-radius:inherit;
 }
 .envelope-pocket {
+  z-index:2;
   background:linear-gradient(153deg,#edb9b6,#f4d6ca);
   clip-path:polygon(0 0,50% 57%,100% 0,100% 100%,0 100%);
 }
 .envelope-flap {
-  z-index:2;
+  z-index:3;
   background:linear-gradient(#f9ded1,#eebcb9);
   clip-path:polygon(0 0,100% 0,53% 61%,50% 64%,47% 61%);
   transform-origin:50% 0;
 }
 .envelope-seal {
   position:absolute;
-  z-index:3;
+  z-index:4;
   top:53%;
   left:50%;
   transform:translate(-50%,-30%);
@@ -236,13 +263,53 @@
 }
 .envelope-trigger:hover .rose-button { background:#914950; }
 .envelope-home.is-opening { pointer-events:none; }
+.envelope-home.is-handoff { position:absolute; inset:0 0 auto; z-index:9; }
 @media (prefers-reduced-motion:no-preference) {
-  .envelope-cover { transition:opacity 300ms 400ms,transform 460ms 270ms ease-in; }
-  .envelope-flap { transition:transform 520ms cubic-bezier(.3,.05,.4,1); }
-  .envelope-seal { transition:opacity 145ms ease; }
-  .is-opening .envelope-cover { opacity:0; transform:translateY(-20px); }
-  .is-opening .envelope-flap { transform:perspective(600px) rotateX(166deg); }
-  .is-opening .envelope-seal { opacity:0; }
+  .is-opening .envelope-flap {
+    animation:envelope-unfold 640ms cubic-bezier(.32,.04,.23,1) both;
+  }
+  .is-opening .envelope-seal { animation:envelope-unseal 270ms ease-out both; }
+  .is-opening .envelope-letter {
+    animation:envelope-letter-rise 1170ms cubic-bezier(.22,.66,.25,1) both;
+  }
+  .is-opening .envelope-intro,
+  .is-opening .envelope-cover h1,
+  .is-opening .envelope-guest,
+  .is-opening .envelope-trigger > .rose-button {
+    animation:envelope-caption-dim 780ms ease-in-out both;
+  }
+  .envelope-home.is-handoff { animation:envelope-dissolve 510ms ease-in-out both; }
+  .invitation.is-revealing { animation:invitation-appear 510ms cubic-bezier(.2,.63,.25,1) both; }
+
+  @keyframes envelope-unseal {
+    0% { opacity:1; transform:translate(-50%,-30%) scale(1); }
+    36% { opacity:1; transform:translate(-50%,-30%) scale(1.12); }
+    100% { opacity:0; transform:translate(-50%,-48%) scale(.8); }
+  }
+  @keyframes envelope-unfold {
+    0%, 13% { transform:perspective(680px) rotateX(0); z-index:3; }
+    47% { transform:perspective(680px) rotateX(90deg); z-index:3; }
+    48% { z-index:0; }
+    100% { transform:perspective(680px) rotateX(164deg); z-index:0; }
+  }
+  @keyframes envelope-letter-rise {
+    0%, 32% { opacity:0; transform:translateY(16%) scale(.96); }
+    45% { opacity:1; transform:translateY(4%) scale(.98); }
+    83% { opacity:1; transform:translateY(-88%) scale(1); }
+    100% { opacity:1; transform:translateY(-84%) scale(1); }
+  }
+  @keyframes envelope-caption-dim {
+    0%, 36% { opacity:1; }
+    100% { opacity:.12; }
+  }
+  @keyframes envelope-dissolve {
+    from { opacity:1; }
+    to { opacity:0; }
+  }
+  @keyframes invitation-appear {
+    from { opacity:.38; transform:translateY(12px); }
+    to { opacity:1; transform:translateY(0); }
+  }
   .music-toggle.is-playing { animation:music-pulse 1500ms ease-out 3; }
   @keyframes music-pulse {
     from { box-shadow:0 0 0 0 #ad666b90; }

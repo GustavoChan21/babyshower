@@ -272,23 +272,52 @@ window.addEventListener('hashchange',()=>{
    $('calendar').removeAttribute('href');show('calendar',false);location.reload();
  }
 });
+function afterAnimation(element, name, limit, callback) {
+  function finish(event) {
+    if (event && (event.target !== element || event.animationName !== name)) return;
+    clearTimeout(fallback);
+    element.removeEventListener('animationend', finish);
+    callback();
+  }
+  const fallback = setTimeout(finish, limit);
+  element.addEventListener('animationend', finish);
+}
+
 function openEnvelope() {
   const openButton = $('open-envelope');
+  const home = $('envelope-home');
+  const invitation = $('invitation-content');
   if (openButton.getAttribute('aria-expanded') === 'true') return;
 
   // Reintenta dentro del toque si el navegador bloqueó la reproducción inicial.
   playMusic();
   openButton.setAttribute('aria-expanded', 'true');
-  $('envelope-home').classList.add('is-opening');
-  const reveal = () => {
-    show('envelope-home', false);
-    show('invitation-content', true);
+
+  function finishOpening() {
+    home.hidden = true;
+    invitation.hidden = false;
+    invitation.inert = false;
+    invitation.classList.remove('is-revealing');
     window.scrollTo({top:0, behavior:'instant'});
     $('invitation-heading').focus({preventScroll:true});
     setupScrollTransitions();
-  };
-  if (reducedMotion.matches) reveal();
-  else setTimeout(reveal, 720);
+  }
+
+  if (reducedMotion.matches) {
+    finishOpening();
+    return;
+  }
+
+  function startReveal() {
+    home.classList.add('is-handoff');
+    invitation.inert = true;
+    invitation.classList.add('is-revealing');
+    invitation.hidden = false;
+    afterAnimation(home, 'envelope-dissolve', 640, finishOpening);
+  }
+
+  home.classList.add('is-opening');
+  afterAnimation(home.querySelector('.envelope-letter'), 'envelope-letter-rise', 1320, startReveal);
 }
 
 $('open-envelope').addEventListener('click', openEnvelope);
