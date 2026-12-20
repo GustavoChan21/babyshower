@@ -25,42 +25,82 @@ function tick(){const h=String(event.event_time||'17:00').slice(0,5);const targe
 async function init(){setupArt();renderEvent();try{const data=await rpc('lia_invitation',{p_token:token||null});event={...DEFAULT_EVENT,...data.event};guest=data.valid?data.guest:null;renderEvent();renderGuest();renderCalendarLink();if(!guest)text('invite-notice',data.generic?'Abre el enlace personalizado que recibiste para consultar tus pases y confirmar tu asistencia.':'Este enlace no es válido o ya no está disponible. Solicita un nuevo enlace a quien te invitó.')}catch{guest=null;renderGuest();text('invite-notice','No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.')} }
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-function observeSectionEntrances() {
+function setupScrollTransitions() {
   if (!('IntersectionObserver' in window)) return;
 
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (entry.intersectionRatio >= 0.01) {
-        entry.target.setAttribute('data-entry-playing', '');
-      }
-    }
-  }, {threshold: 0.01, rootMargin: '-28px 0px -56px'});
-  // El margen evita reiniciar una entrada por su propio desplazamiento.
-  const reset = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) entry.target.removeAttribute('data-entry-playing');
-    }
-  }, {rootMargin: '88px 0px'});
-  const watch = element => {
-    observer.observe(element);
-    reset.observe(element);
-  };
-
+  const sections = [...document.querySelectorAll('[data-section-entry]')];
   const items = [
-    '.hero-content > *', '#hero-top', '#hero-stage', '.hero-footer',
-    '[data-friends]', '.section-flower', '.section-kicker',
-    '.content-section > h2', '.count-unit', '.subtitle',
-    '.details-grid > article', '#event-video', '.response-card',
-    '.invite-footer > span', '.invite-footer > h2', '.invite-footer > p'
+    '#canopy', '#hero-top', '#hero-stage', '.hero-footer',
+    '.hero-content > *', '#greeting > *', '[data-friends]',
+    '.section-flower', '.section-kicker', '.content-section > h2', '.subtitle',
+    '.count-unit', '.count-unit > *', '.details-grid > article',
+    '.details-grid > article > *', '#event-video', '.response-card',
+    '.response-card > *', '.rsvp-name > *', '.choice-grid > *',
+    '#footer-flight', '.invite-footer > span', '.invite-footer > h2', '.invite-footer > p'
   ].join(', ');
 
-  for (const section of document.querySelectorAll('[data-section-entry]')) {
-    watch(section);
+  let scrollY = window.scrollY;
+  let direction = 'down';
+  let activeSection;
+  let pendingFrame = 0;
+
+  // Los límites del apartado se miden en el flujo, sin su desplazamiento animado.
+  function layoutTop(element) {
+    let top = 0;
+    for (let current = element; current; current = current.offsetParent) top += current.offsetTop;
+    return top;
+  }
+
+  function updateActiveSection() {
+    pendingFrame = 0;
+    const visible = sections.filter(section => !section.hidden);
+    const bottom = window.scrollY + window.innerHeight;
+    const guide = window.scrollY + window.innerHeight * .54;
+    const last = visible[visible.length - 1];
+    const adjacent = last && bottom >= layoutTop(last) + last.offsetHeight - 2
+      ? last
+      : [...visible].reverse().find(section => layoutTop(section) <= guide) || visible[0];
+    if (!adjacent || adjacent === activeSection) return;
+
+    if (activeSection) activeSection.dataset.sectionMotion = 'leave-' + direction;
+    adjacent.dataset.sectionMotion = 'enter-' + direction;
+    activeSection = adjacent;
+  }
+
+  function onScroll() {
+    const position = Math.max(0, window.scrollY);
+    if (position !== scrollY) direction = position > scrollY ? 'down' : 'up';
+    scrollY = position;
+    if (!pendingFrame) pendingFrame = requestAnimationFrame(updateActiveSection);
+  }
+
+  const enter = new IntersectionObserver(entries => {
+    for (const {target, intersectionRatio} of entries) {
+      if (intersectionRatio < .08 || target.hasAttribute('data-entry-playing')) continue;
+      target.dataset.entryPlaying = direction;
+    }
+    // Considera cambios de tamaño al cargar el video o los datos de la invitación.
+    if (!pendingFrame) pendingFrame = requestAnimationFrame(updateActiveSection);
+  }, {threshold: .08, rootMargin: '-26px 0px -46px'});
+
+  // El margen evita reiniciar una entrada por su propio desplazamiento.
+  const reset = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) target.removeAttribute('data-entry-playing');
+    }
+  }, {rootMargin: '96px 0px'});
+
+  for (const section of sections) {
     for (const item of section.querySelectorAll(items)) {
       item.setAttribute('data-entry-item', '');
-      watch(item);
+      enter.observe(item);
+      reset.observe(item);
     }
   }
+
+  window.addEventListener('scroll', onScroll, {passive:true});
+  window.addEventListener('resize', onScroll);
+  updateActiveSection();
 }
 
 document.querySelectorAll('[data-scroll]').forEach(link => {
@@ -184,5 +224,5 @@ window.addEventListener('hashchange',()=>{
  }
 });
 init().then(playMusic);
-observeSectionEntrances();
+setupScrollTransitions();
 setInterval(tick,1000);
