@@ -22,7 +22,38 @@ function renderGuest(){show('greeting',!!guest);show('hero-date',!guest);show('i
 function selectChoice(value){choice=value;document.querySelectorAll('[data-answer]').forEach(btn=>{const selected=btn.dataset.answer===value;btn.classList.toggle('selected',selected);btn.setAttribute('aria-pressed',String(selected))});show('attendees-field',value==='yes');$('respond').disabled=!value||loading}
 function tick(){const h=String(event.event_time||'17:00').slice(0,5);const target=new Date(event.event_date+'T'+h+':00-06:00').getTime();if(!Number.isFinite(target))return;const d=Math.max(0,Math.floor((target-Date.now())/1000));['days','hours','minutes','seconds'].forEach((id,i)=>text(id,String([Math.floor(d/86400),Math.floor(d/3600)%24,Math.floor(d/60)%60,d%60][i]).padStart(2,'0')));text('count-caption',d===0?'¡Ha llegado el día de celebrar!':'Contamos los días para compartir nuestra alegría contigo.')}
 async function init(){setupArt();renderEvent();try{const data=await rpc('lia_invitation',{p_token:token||null});event={...DEFAULT_EVENT,...data.event};guest=data.valid?data.guest:null;renderEvent();renderGuest();if(!guest)text('invite-notice',data.generic?'Abre el enlace personalizado que recibiste para consultar tus pases y confirmar tu asistencia.':'Este enlace no es válido o ya no está disponible. Solicita un nuevo enlace a quien te invitó.')}catch{guest=null;renderGuest();text('invite-notice','No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.')} }
-document.querySelectorAll('[data-scroll]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();$(a.dataset.scroll).scrollIntoView({behavior:'smooth',block:'start'})})); // conserva el fragmento secreto
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function observeSectionEntrances() {
+  if (!('IntersectionObserver' in window) || !Element.prototype.animate) return;
+
+  const observer = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting, intersectionRatio} of entries) {
+      if (!isIntersecting || intersectionRatio < 0.01) continue;
+      observer.unobserve(target);
+      if (reducedMotion.matches || target.contains(document.activeElement)) continue;
+
+      const offset = target.dataset.sectionEntry === 'down' ? -18 : 24;
+      target.animate(
+        [{opacity: 0, transform: 'translateY(' + offset + 'px)'},
+         {opacity: 1, transform: 'translateY(0)'}],
+        {duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'}
+      );
+    }
+  }, {threshold: 0.01});
+
+  document.querySelectorAll('[data-section-entry]').forEach(section => observer.observe(section));
+}
+
+document.querySelectorAll('[data-scroll]').forEach(link => {
+  link.addEventListener('click', event => {
+    event.preventDefault(); // Conserva el código de invitación en el fragmento.
+    $(link.dataset.scroll).scrollIntoView({
+      behavior: reducedMotion.matches ? 'instant' : 'smooth',
+      block: 'start'
+    });
+  });
+});
 document.querySelectorAll('[data-answer]').forEach(b=>b.addEventListener('click',()=>selectChoice(b.dataset.answer)));
 $('rsvp-form').addEventListener('submit',async e=>{e.preventDefault();if(!guest||!validToken(token)||!choice||loading)return;loading=true;$('respond').disabled=true;text('respond','Guardando…');show('feedback',false);try{const data=await rpc('lia_respond',{p_token:token,p_status:choice,p_attendees:choice==='yes'?Number($('attendees').value):0,p_message:$('guest-message').value.trim()});if(!data.ok)throw Error(data.error);guest=data.guest;renderGuest();text('feedback',choice==='yes'?'¡Gracias! Tu asistencia quedó confirmada.':'Gracias por avisarnos. Te tendremos presente con cariño.');show('feedback',true)}catch(e){text('feedback',e.message||'No pudimos guardar tu respuesta.');show('feedback',true)}finally{loading=false;text('respond','Enviar mi respuesta ♡');$('respond').disabled=!choice}});
 $('music-toggle').addEventListener('click',async()=>{const a=$('music');try{if(a.paused){$('event-video').pause();await a.play()}else a.pause()}catch{text('music-state','No se pudo reproducir. Toca de nuevo.')}});
@@ -37,4 +68,6 @@ window.addEventListener('hashchange',()=>{
    text('venue','');text('address','');show('maps',false);location.reload();
  }
 });
-init();setInterval(tick,1000);
+init();
+observeSectionEntrances();
+setInterval(tick,1000);
