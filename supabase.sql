@@ -1,0 +1,143 @@
+-- Lia Sheccid | Inicialización segura e idempotente.
+-- Ejecutar como postgres en SQL Editor. No contiene contraseñas ni service-role keys.
+begin;
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists lia_private;
+revoke all on schema lia_private from public, anon, authenticated;
+grant usage on schema lia_private to anon, authenticated;
+
+create table if not exists lia_private.admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  added_at timestamptz not null default now()
+);
+alter table lia_private.admins enable row level security;
+revoke all on lia_private.admins from public, anon, authenticated;
+drop policy if exists lia_admins_deny_clients on lia_private.admins;
+create policy lia_admins_deny_clients on lia_private.admins for all to anon, authenticated using (false) with check (false);
+
+create or replace function lia_private.is_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and exists(select 1 from lia_private.admins a where a.user_id=auth.uid())
+$$;
+revoke all on function lia_private.is_admin() from public, anon, authenticated;
+grant execute on function lia_private.is_admin() to authenticated;
+
+create table if not exists public.lia_event (
+ id smallint primary key default 1 check(id=1),
+ baby text not null check(char_length(baby) between 1 and 80),
+ event_date date not null,
+ event_time time not null,
+ venue text not null default '' check(char_length(venue)<=120),
+ address text not null default '' check(char_length(address)<=300),
+ map_url text not null default '' check(char_length(map_url)<=2000),
+ music text not null default 'music:1' check(char_length(music)<=2000),
+ music_title text not null default 'Melodía del bosque' check(char_length(music_title)<=100),
+ video text not null default '' check(char_length(video)<=2000),
+ video_sound boolean not null default false,
+ message text not null default '' check(char_length(message)<=500),
+ hero_design text not null default 'esquinas' check(hero_design in ('esquinas','sentados','abrazo','globos')),
+ updated_at timestamptz not null default now()
+);
+insert into public.lia_event(id,baby,event_date,event_time,message) values(1,'Lia Sheccid','2027-01-04','17:00','Una dulce aventura está por comenzar. Acompáñanos a celebrar la llegada de nuestra pequeña, entre flores, miel y mucho amor.') on conflict(id) do nothing;
+
+create table if not exists public.lia_guests (
+ id uuid primary key default gen_random_uuid(),
+ token text not null unique default encode(extensions.gen_random_bytes(24),'hex') check(token ~ '^[a-f0-9]{48}$'),
+ name text not null check(char_length(btrim(name)) between 1 and 120),
+ phone text not null default '' check(char_length(phone)<=40),
+ passes integer not null default 1 check(passes between 1 and 100),
+ status text not null default 'pending' check(status in ('pending','yes','no')),
+ attendees integer not null default 0,
+ message text not null default '' check(char_length(message)<=500),
+ created_at timestamptz not null default now(),
+ answered_at timestamptz,
+ check((status='yes' and attendees between 1 and passes) or (status in ('no','pending') and attendees=0))
+);
+alter table public.lia_event enable row level security;
+alter table public.lia_guests enable row level security;
+revoke all on public.lia_event, public.lia_guests from public, anon, authenticated;
+grant select,update on public.lia_event to authenticated;
+grant select,insert,update,delete on public.lia_guests to authenticated;
+
+drop policy if exists lia_event_admin_read on public.lia_event;
+create policy lia_event_admin_read on public.lia_event for select to authenticated using ((select lia_private.is_admin()));
+drop policy if exists lia_event_admin_update on public.lia_event;
+create policy lia_event_admin_update on public.lia_event for update to authenticated using ((select lia_private.is_admin())) with check ((select lia_private.is_admin()));
+drop policy if exists lia_guest_admin_read on public.lia_guests;
+create policy lia_guest_admin_read on public.lia_guests for select to authenticated using ((select lia_private.is_admin()));
+drop policy if exists lia_guest_admin_insert on public.lia_guests;
+create policy lia_guest_admin_insert on public.lia_guests for insert to authenticated with check ((select lia_private.is_admin()));
+drop policy if exists lia_guest_admin_update on public.lia_guests;
+create policy lia_guest_admin_update on public.lia_guests for update to authenticated using ((select lia_private.is_admin())) with check ((select lia_private.is_admin()));
+drop policy if exists lia_guest_admin_delete on public.lia_guests;
+create policy lia_guest_admin_delete on public.lia_guests for delete to authenticated using ((select lia_private.is_admin()));
+
+-- El esquema interno no se expone a PostgREST. Funciones privadas con privilegios
+-- restringidos y búsqueda de token exacta; ninguna permite listar ni filtrar invitados.
+create or replace function lia_private.invitation(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare g public.lia_guests%rowtype; e public.lia_event%rowtype; payload jsonb;
+begin
+ select * into e from public.lia_event where id=1;
+ payload := jsonb_build_object('baby',e.baby,'event_date',e.event_date,'event_time',e.event_time,
+ 'music',e.music,'music_title',e.music_title,'video',e.video,'video_sound',e.video_sound,'message',e.message,'hero_design',e.hero_design);
+ if p_token is null or p_token='' then return jsonb_build_object('valid',false,'generic',true,'event',payload,'guest',null); end if;
+ if p_token !~ '^[a-f0-9]{48}$' then return jsonb_build_object('valid',false,'generic',false,'event',payload,'guest',null); end if;
+ select * into g from public.lia_guests where token=p_token;
+ if not found then return jsonb_build_object('valid',false,'generic',false,'event',payload,'guest',null); end if;
+ payload := payload || jsonb_build_object('venue',e.venue,'address',e.address,'map_url',e.map_url);
+ return jsonb_build_object('valid',true,'generic',false,'event',payload,
+ 'guest',jsonb_build_object('name',g.name,'passes',g.passes,'status',g.status,'attendees',g.attendees,'message',g.message));
+end
+$$;
+create or replace function lia_private.respond(p_token text,p_status text,p_attendees integer,p_message text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare g public.lia_guests%rowtype;
+begin
+ if p_token is null or p_token !~ '^[a-f0-9]{48}$' then return jsonb_build_object('ok',false,'error','Enlace inválido o desactivado.'); end if;
+ if p_status is null or p_status not in ('yes','no') then return jsonb_build_object('ok',false,'error','Respuesta no válida.'); end if;
+ if char_length(coalesce(p_message,''))>500 then return jsonb_build_object('ok',false,'error','El mensaje admite hasta 500 caracteres.'); end if;
+ update public.lia_guests set status=p_status,attendees=case when p_status='no' then 0 else p_attendees end,
+ message=coalesce(p_message,''),answered_at=now()
+ where token=p_token and (p_status='no' or p_attendees between 1 and passes)
+ returning * into g;
+ if not found then return jsonb_build_object('ok',false,'error','Enlace inválido o número de asistentes fuera de los pases asignados.'); end if;
+ return jsonb_build_object('ok',true,'guest',jsonb_build_object('name',g.name,'passes',g.passes,'status',g.status,'attendees',g.attendees,'message',g.message));
+end
+$$;
+revoke all on function lia_private.invitation(text),lia_private.respond(text,text,integer,text) from public, anon, authenticated;
+grant execute on function lia_private.invitation(text),lia_private.respond(text,text,integer,text) to anon, authenticated;
+
+-- API pública mínima: wrappers invoker, sin SECURITY DEFINER en esquema público.
+create or replace function public.lia_invitation(p_token text default null)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+ select lia_private.invitation(p_token)
+$$;
+create or replace function public.lia_respond(p_token text,p_status text,p_attendees integer,p_message text default '')
+returns jsonb language sql security invoker set search_path = '' as $$
+ select lia_private.respond(p_token,p_status,p_attendees,p_message)
+$$;
+create or replace function public.lia_is_admin()
+returns boolean language sql stable security invoker set search_path = '' as $$
+ select lia_private.is_admin()
+$$;
+revoke all on function public.lia_invitation(text),public.lia_respond(text,text,integer,text),public.lia_is_admin() from public, anon, authenticated;
+grant execute on function public.lia_invitation(text),public.lia_respond(text,text,integer,text) to anon, authenticated;
+grant execute on function public.lia_is_admin() to authenticated;
+
+-- Multimedia: lectura por URL pública, subida únicamente de organizadores.
+-- No se guardan invitados ni datos personales en este bucket.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('lia-media','lia-media',true,26214400,array['audio/mpeg','audio/mp4','audio/aac','audio/wav','audio/x-wav','audio/ogg','video/mp4','video/webm'])
+on conflict(id) do update set public=true,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists lia_media_read_admin on storage.objects;
+create policy lia_media_read_admin on storage.objects for select to authenticated using(bucket_id='lia-media' and (select lia_private.is_admin()));
+drop policy if exists lia_media_insert_admin on storage.objects;
+create policy lia_media_insert_admin on storage.objects for insert to authenticated with check(bucket_id='lia-media' and (select lia_private.is_admin()));
+drop policy if exists lia_media_delete_admin on storage.objects;
+create policy lia_media_delete_admin on storage.objects for delete to authenticated using(bucket_id='lia-media' and (select lia_private.is_admin()));
+
+-- Autorizar administrador (crear primero el usuario desde Authentication > Users).
+-- Cambiar el UUID del ejemplo por el UUID auténtico, y ejecutar sólo esa línea:
+-- INSERT INTO lia_private.admins(user_id) VALUES ('00000000-0000-0000-0000-000000000000') ON CONFLICT DO NOTHING;
+commit;

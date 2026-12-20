@@ -1,0 +1,32 @@
+# Baby Shower de Lia Sheccid
+
+Los archivos se publican juntos en la raíz del repositorio. No requieren compilación ni instalación.
+
+## Actualizar la versión anterior
+
+1. Extrae el ZIP. Sube los archivos directamente al nivel superior, incluidos los que comienzan con punto. Comprueba que index.html y admin.html estén juntos.
+2. Sustituye los archivos de la versión anterior. Si las carpetas admin y assets pertenecen exclusivamente a esa versión, retíralas para que no se siga mostrando el panel anterior. Conserva cualquier archivo de otros proyectos.
+3. Elige tu alojamiento. En Vercel usa el preset Other y la raíz del repositorio, sin comando de compilación y con los archivos estáticos en la raíz. En GitHub Pages selecciona Deploy from a branch, la rama de publicación y /(root).
+4. Abre la URL HTTPS publicada. Los módulos de JavaScript necesitan un servidor web. Abrir index.html con doble clic no es una prueba válida.
+
+## Accesos
+
+| Uso | Dominio propio o Vercel | GitHub Pages |
+| --- | --- | --- |
+| Portada general | `https://tu-dominio.com/` | `https://usuario.github.io/repositorio/` |
+| Panel | `https://tu-dominio.com/admin.html` | `https://usuario.github.io/repositorio/admin.html` |
+| Invitación individual | `https://tu-dominio.com/#i=CODIGO` | `https://usuario.github.io/repositorio/#i=CODIGO` |
+
+Son ejemplos. Abre admin.html desde el dominio que quieras compartir. Inicia sesión con la cuenta autorizada y su contraseña de Supabase Auth. Si el correo está pendiente, confírmalo primero. Configura el lugar, fecha, hora de Mérida, portada y música. Crea un invitado y copia su enlace completo desde el panel. La portada general no permite responder.
+
+Cada código personal tiene 48 caracteres aleatorios hexadecimales. Quien tenga el enlace puede ver y cambiar esa respuesta. Si se comparte por error, regenera el enlace. Con el mismo dominio, ruta base y base de datos, los enlaces personales existentes siguen funcionando.
+
+## Supabase
+
+El proyecto actual ya está configurado. Esta actualización de rutas no requiere ejecutar SQL, crear usuarios ni migrar las respuestas. La configuración pública está en config.js. Nunca subas al repositorio una contraseña, una clave secreta o una clave de servicio.
+
+Solo si cambias de proyecto, ejecuta supabase.sql en el editor SQL del nuevo proyecto, crea y verifica al usuario en Authentication, autoriza su UUID siguiendo el comentario final del SQL y actualiza la URL y clave publicable de config.js. El contenido del bucket de música y video es público.
+
+## Comprobación tras publicar
+
+Crea un invitado de prueba. Abre su enlace en una ventana privada, prueba el audio, confirma la asistencia, recarga y revisa los asistentes en el panel. Cambia la respuesta a negativa. Regenera el enlace y verifica que el anterior ya no acepte respuestas. Al terminar puedes retirar el registro de prueba.
