@@ -1,4 +1,4 @@
-import {$,SUPABASE_URL,MEDIA_BUCKET,request,rpc,DEFAULT_EVENT,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,randomToken,inviteURL,el,coverArt} from './config.js';
+import {$,SUPABASE_URL,MEDIA_BUCKET,request,rpc,DEFAULT_EVENT,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,randomToken,inviteURL,el,coverArt} from './config.js?v=20261220-2';
 const SESSION_KEY='lia-session:'+new URL('./',import.meta.url).pathname;
 const base=new URL('./',import.meta.url).href;
 const state={session:null,guests:[],event:{...DEFAULT_EVENT},editing:null,busy:false,uploading:false};

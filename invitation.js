@@ -1,4 +1,4 @@
-import {$,rpc,DEFAULT_EVENT,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js';
+import {$,rpc,DEFAULT_EVENT,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js?v=20261220-2';
 let event={...DEFAULT_EVENT},guest=null,token='',choice=null,loading=false;
 const query=new URLSearchParams(location.search);
 const initialHash=location.hash.slice(1);
@@ -10,8 +10,8 @@ const text=(id,value)=>$(id).textContent=value??'';
 function applyDesign(design){design=DESIGNS.some(d=>d.id===design)?design:'esquinas';$('cover').className='hero hero-design-'+design;const art=coverArt(design);$('hero-top').innerHTML=art.top;$('hero-stage').innerHTML=art.stage}
 function setupArt(){document.querySelectorAll('[data-friends]').forEach(n=>{const [l,r]=n.dataset.friends.split(',');n.innerHTML=sectionFriends(l,r)});$('canopy').innerHTML=flight('canopy-flight');$('footer-flight').innerHTML=flight('footer-flight');const petals=document.querySelector('.petals');for(let i=0;i<10;i++){const n=el('span');n.style.left=(i*19%100)+'%';n.style.animationDelay=(i*1.7)+'s';n.style.animationDuration=(14+i%4*3)+'s';petals.append(n)}}
 function renderEvent(){text('baby',event.baby);text('footer-name',event.baby);document.title=event.baby+' · Baby Shower';text('hero-date',dateLabel(event.event_date)+' · '+timeLabel(event.event_time));text('event-message',event.message);text('event-date',dateLabel(event.event_date));text('event-time',timeLabel(event.event_time));text('venue',guest?(event.venue||'Ubicación por confirmar'):'Consulta tu invitación personalizada');text('address',guest?event.address:'');const maps=guest?(httpsUrl(event.map_url)||(event.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(event.address):'')):'';show('maps',!!maps);if(maps)$('maps').href=maps;else $('maps').removeAttribute('href');applyDesign(preview||event.hero_design);
- const src=mediaUrl(event.music);text('music-title',event.music_title||'Toca para escuchar');if(src&&$('music').getAttribute('src')!==src){$('music').src=src;text('music-title',event.music_title||'Toca para escuchar')}else if(!src){$('music').pause();$('music').removeAttribute('src')}show('player',!!src);
- const video=mediaUrl(event.video);if(video){$('event-video').src=video;$('event-video').muted=!event.video_sound}else $('event-video').removeAttribute('src');show('video-section',!!video);tick();
+ updateMedia();
+ tick();
 }
 function renderGuest(){show('greeting',!!guest);show('hero-date',!guest);show('invite-state',!guest);show('rsvp-form',!!guest);if(!guest)return;
  const g=$('greeting');g.replaceChildren(document.createTextNode('♡ Para '),el('strong','',guest.name),el('span','guest-passes',guest.passes+' '+(guest.passes===1?'pase reservado':'pases reservados')));
@@ -25,24 +25,41 @@ async function init(){setupArt();renderEvent();try{const data=await rpc('lia_inv
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function observeSectionEntrances() {
-  if (!('IntersectionObserver' in window) || !Element.prototype.animate) return;
+  if (!('IntersectionObserver' in window)) return;
 
   const observer = new IntersectionObserver(entries => {
-    for (const {target, isIntersecting, intersectionRatio} of entries) {
-      if (!isIntersecting || intersectionRatio < 0.01) continue;
-      observer.unobserve(target);
-      if (reducedMotion.matches || target.contains(document.activeElement)) continue;
-
-      const offset = target.dataset.sectionEntry === 'down' ? -18 : 24;
-      target.animate(
-        [{opacity: 0, transform: 'translateY(' + offset + 'px)'},
-         {opacity: 1, transform: 'translateY(0)'}],
-        {duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'}
-      );
+    for (const entry of entries) {
+      if (entry.intersectionRatio >= 0.01) {
+        entry.target.setAttribute('data-entry-playing', '');
+      }
     }
   }, {threshold: 0.01});
+  // El margen evita reiniciar una entrada por su propio desplazamiento.
+  const reset = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) entry.target.removeAttribute('data-entry-playing');
+    }
+  }, {rootMargin: '64px 0px'});
+  const watch = element => {
+    observer.observe(element);
+    reset.observe(element);
+  };
 
-  document.querySelectorAll('[data-section-entry]').forEach(section => observer.observe(section));
+  const items = [
+    '.hero-content > *', '#hero-top', '#hero-stage', '.hero-footer',
+    '[data-friends]', '.section-flower', '.section-kicker',
+    '.content-section > h2', '.count-unit', '.subtitle',
+    '.details-grid > article', '#event-video', '.response-card',
+    '.invite-footer > span', '.invite-footer > h2', '.invite-footer > p'
+  ].join(', ');
+
+  for (const section of document.querySelectorAll('[data-section-entry]')) {
+    watch(section);
+    for (const item of section.querySelectorAll(items)) {
+      item.setAttribute('data-entry-item', '');
+      watch(item);
+    }
+  }
 }
 
 document.querySelectorAll('[data-scroll]').forEach(link => {
@@ -56,10 +73,78 @@ document.querySelectorAll('[data-scroll]').forEach(link => {
 });
 document.querySelectorAll('[data-answer]').forEach(b=>b.addEventListener('click',()=>selectChoice(b.dataset.answer)));
 $('rsvp-form').addEventListener('submit',async e=>{e.preventDefault();if(!guest||!validToken(token)||!choice||loading)return;loading=true;$('respond').disabled=true;text('respond','Guardando…');show('feedback',false);try{const data=await rpc('lia_respond',{p_token:token,p_status:choice,p_attendees:choice==='yes'?Number($('attendees').value):0,p_message:$('guest-message').value.trim()});if(!data.ok)throw Error(data.error);guest=data.guest;renderGuest();text('feedback',choice==='yes'?'¡Gracias! Tu asistencia quedó confirmada.':'Gracias por avisarnos. Te tendremos presente con cariño.');show('feedback',true)}catch(e){text('feedback',e.message||'No pudimos guardar tu respuesta.');show('feedback',true)}finally{loading=false;text('respond','Enviar mi respuesta ♡');$('respond').disabled=!choice}});
-$('music-toggle').addEventListener('click',async()=>{const a=$('music');try{if(a.paused){$('event-video').pause();await a.play()}else a.pause()}catch{text('music-state','No se pudo reproducir. Toca de nuevo.')}});
-$('music').addEventListener('play',()=>{text('music-state','Música sonando');text('music-toggle','Ⅱ');$('music-toggle').setAttribute('aria-label','Pausar música')});
-$('music').addEventListener('pause',()=>{text('music-state','Música de la invitación');text('music-toggle','♫');$('music-toggle').setAttribute('aria-label','Reproducir música')});
-$('event-video').addEventListener('play',()=>$('music').pause());
+const music = $('music');
+const video = $('event-video');
+const musicButton = $('music-toggle');
+let musicPausedByGuest = false;
+let playbackAttempt;
+
+function updateMusicButton() {
+  text('music-state', music.paused ? 'Toca para escuchar' : 'Música sonando');
+  text('music-toggle', music.paused ? '♫' : 'Ⅱ');
+  musicButton.setAttribute('aria-label', music.paused ? 'Reproducir música' : 'Pausar música');
+}
+
+function playMusic() {
+  if (musicPausedByGuest || !music.getAttribute('src') || !music.paused ||
+      (!video.paused && !video.ended && !video.muted)) return;
+
+  const source = music.src;
+  if (playbackAttempt === source) return;
+  playbackAttempt = source;
+  music.play().catch(updateMusicButton).finally(() => {
+    if (playbackAttempt === source) playbackAttempt = undefined;
+  });
+}
+
+function updateMedia() {
+  const musicUrl = mediaUrl(event.music);
+  text('music-title', event.music_title || 'Música de la invitación');
+  if (musicUrl && music.getAttribute('src') !== musicUrl) music.src = musicUrl;
+  if (!musicUrl && music.hasAttribute('src')) {
+    music.removeAttribute('src');
+    music.load();
+  }
+  show('player', Boolean(musicUrl));
+
+  const videoUrl = mediaUrl(event.video);
+  video.muted = !event.video_sound;
+  if (videoUrl && video.getAttribute('src') !== videoUrl) video.src = videoUrl;
+  if (!videoUrl && video.hasAttribute('src')) {
+    video.removeAttribute('src');
+    video.load();
+  }
+  show('video-section', Boolean(videoUrl));
+}
+
+musicButton.addEventListener('click', () => {
+  if (!music.paused) {
+    musicPausedByGuest = true;
+    music.pause();
+    return;
+  }
+  musicPausedByGuest = false;
+  if (!video.paused && !video.muted) video.pause();
+  playMusic();
+});
+
+function startMusicOnInteraction(event) {
+  if (event.target.closest?.('#player, #event-video')) return;
+  playMusic();
+}
+
+document.addEventListener('click', startMusicOnInteraction, true);
+document.addEventListener('keydown', startMusicOnInteraction, true);
+music.addEventListener('playing', updateMusicButton);
+music.addEventListener('pause', updateMusicButton);
+function syncVideoAudio() {
+  if (!video.paused && !video.ended && !video.muted) music.pause();
+  else playMusic();
+}
+for (const type of ['play', 'pause', 'ended', 'volumechange']) {
+  video.addEventListener(type, syncVideoAudio);
+}
+
 $('calendar').addEventListener('click',()=>{const t=event.event_time.slice(0,5);const start=new Date(event.event_date+'T'+t+':00-06:00');if(!Number.isFinite(start.getTime()))return;const fmt=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z/,'Z');const esc=s=>String(s||'').replaceAll('\\','\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Lia//Baby Shower//ES','BEGIN:VEVENT','UID:lia-baby-shower@invitation','DTSTAMP:'+fmt(new Date()),'DTSTART:'+fmt(start),'DTEND:'+fmt(new Date(start.getTime()+10800000)),'SUMMARY:Baby Shower de '+esc(event.baby),'LOCATION:'+esc(guest?(event.address||event.venue):''),'END:VEVENT','END:VCALENDAR'];const a=el('a');const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar'}));a.href=url;a.download='baby-shower-lia.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
 // Revalidar el código aunque se cambie solo el fragmento en la misma pestaña.
 window.addEventListener('hashchange',()=>{
@@ -68,6 +153,6 @@ window.addEventListener('hashchange',()=>{
    text('venue','');text('address','');show('maps',false);location.reload();
  }
 });
-init();
+init().then(playMusic);
 observeSectionEntrances();
 setInterval(tick,1000);

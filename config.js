@@ -22,7 +22,7 @@ export const rpc=(name,body,token)=>request('/rest/v1/rpc/'+name,{method:'POST',
 export function dateLabel(value){const day=new Date(value+'T12:00:00Z');return Number.isNaN(day.getTime())?'Fecha por confirmar':new Intl.DateTimeFormat('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(day)}
 export function timeLabel(value){const [h,m]=String(value||'17:00').split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+(h>=12?' p. m.':' a. m.')}
 export function httpsUrl(value){try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}}
-export function mediaUrl(value){if(value==='music:1'||value==='musica-1.mp3'||value===['','media','musica-1.mp3'].join('/'))return new URL('./musica-1.mp3',import.meta.url).href;if(value==='music:2'||value==='musica-2.mp3'||value===['','media','musica-2.mp3'].join('/'))return new URL('./musica-2.mp3',import.meta.url).href;return httpsUrl(value)}
+export function mediaUrl(value){if(value==='music:1'||value==='musica-1.mp3'||value===['','media','musica-1.mp3'].join('/'))return new URL('./musica-1.mp3?v=20261220-2',import.meta.url).href;if(value==='music:2'||value==='musica-2.mp3'||value===['','media','musica-2.mp3'].join('/'))return new URL('./musica-2.mp3?v=20261220-2',import.meta.url).href;return httpsUrl(value)}
 export function randomToken(){return [...crypto.getRandomValues(new Uint8Array(24))].map(n=>n.toString(16).padStart(2,'0')).join('')}
 export const validToken=value=>typeof value==='string'&&/^[a-f0-9]{48}$/.test(value);
 export function inviteURL(token,base){if(!validToken(token))throw Error('Código no válido.');const url=new URL(base);url.search='';url.hash='i='+token;return url.href}
