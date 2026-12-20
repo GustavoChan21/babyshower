@@ -45,6 +45,11 @@ alter table public.lia_event
  add column if not exists gift_bank text not null default '' check(char_length(gift_bank) <= 80),
  add column if not exists gift_message text not null default '' check(char_length(gift_message) <= 700);
 
+alter table public.lia_event add column if not exists section_order text[] not null
+ default array['cover','countdown','detalles','video-section','gift-section','rsvp','closing']::text[]
+ check (array_ndims(section_order) = 1 and cardinality(section_order) = 7 and section_order @>
+ array['cover','countdown','detalles','video-section','gift-section','rsvp','closing']::text[]);
+
 insert into public.lia_event(id,baby,event_date,event_time,message) values(1,'Lia Sheccid','2027-01-04','17:00','Una dulce aventura está por comenzar. Acompáñanos a celebrar la llegada de nuestra pequeña, entre flores, miel y mucho amor.') on conflict(id) do nothing;
 
 create table if not exists public.lia_guests (
@@ -87,7 +92,7 @@ declare g public.lia_guests%rowtype; e public.lia_event%rowtype; payload jsonb;
 begin
  select * into e from public.lia_event where id=1;
  payload := jsonb_build_object('baby',e.baby,'event_date',e.event_date,'event_time',e.event_time,
- 'music',e.music,'music_title',e.music_title,'video',e.video,'video_sound',e.video_sound,'message',e.message,'hero_design',e.hero_design);
+ 'music',e.music,'music_title',e.music_title,'video',e.video,'video_sound',e.video_sound,'message',e.message,'hero_design',e.hero_design,'section_order',e.section_order);
  if p_token is null or p_token='' then return jsonb_build_object('valid',false,'generic',true,'event',payload,'guest',null); end if;
  if p_token !~ '^[a-f0-9]{48}$' then return jsonb_build_object('valid',false,'generic',false,'event',payload,'guest',null); end if;
  select * into g from public.lia_guests where token=p_token;

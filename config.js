@@ -44,3 +44,21 @@ export function coverArt(design){
 export function sectionFriends(left,right){return '<div class="section-friends" aria-hidden="true"><div class="section-friend section-friend-left">'+sprite(left)+'</div>'+flight()+'<div class="section-friend section-friend-right">'+sprite(right)+'</div></div>'}
 
 export const DEFAULT_GIFT_MESSAGE = 'Si por motivos personales no puedes acompañarnos y deseas tener un detalle con Lía, te compartimos los datos para una transferencia. Es completamente opcional. Te agradecemos muchísimo cualquier aporte. Nos ayudará mucho a preparar lo que nuestra bebé necesita para su llegada.';
+
+
+export const INVITATION_SECTIONS = Object.freeze({
+  cover: 'Portada',
+  countdown: 'Cuenta regresiva',
+  detalles: 'Detalles y ubicación',
+  'video-section': 'Video',
+  'gift-section': 'Un detalle para Lía',
+  rsvp: 'Confirmación de asistencia',
+  closing: 'Cierre'
+});
+
+export function invitationSectionOrder(value) {
+  const defaults = Object.keys(INVITATION_SECTIONS);
+  if (!Array.isArray(value)) return defaults;
+  const known = value.filter(id => typeof id === 'string' && defaults.includes(id));
+  return [...new Set([...known, ...defaults])];
+}

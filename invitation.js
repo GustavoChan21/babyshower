@@ -1,4 +1,4 @@
-import {$,rpc,DEFAULT_EVENT,DEFAULT_GIFT_MESSAGE,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js?v=20261220-8';
+import {$,rpc,DEFAULT_EVENT,DEFAULT_GIFT_MESSAGE,invitationSectionOrder,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js?v=20261220-10';
 let event={...DEFAULT_EVENT},guest=null,token='',choice=null,loading=false;
 const query=new URLSearchParams(location.search);
 const initialHash=location.hash.slice(1);
@@ -69,7 +69,21 @@ function renderGuest(){text('envelope-guest',guest?'Para '+guest.name:'');show('
 }
 function selectChoice(value){choice=value;document.querySelectorAll('[data-answer]').forEach(btn=>{const selected=btn.dataset.answer===value;btn.classList.toggle('selected',selected);btn.setAttribute('aria-pressed',String(selected))});show('attendees-field',value==='yes');$('respond').disabled=!value||loading}
 function tick(){const h=String(event.event_time||'17:00').slice(0,5);const target=new Date(event.event_date+'T'+h+':00-06:00').getTime();if(!Number.isFinite(target))return;const d=Math.max(0,Math.floor((target-Date.now())/1000));['days','hours','minutes','seconds'].forEach((id,i)=>text(id,String([Math.floor(d/86400),Math.floor(d/3600)%24,Math.floor(d/60)%60,d%60][i]).padStart(2,'0')));text('count-caption',d===0?'¡Ha llegado el día de celebrar!':'Contamos los días para compartir nuestra alegría contigo.')}
-async function init(){setupArt();renderEvent();try{const data=await rpc('lia_invitation',{p_token:token||null});event={...DEFAULT_EVENT,...data.event};guest=data.valid?data.guest:null;renderEvent();renderGuest();renderCalendarLink();if(!guest)text('invite-notice',data.generic?'Abre el enlace personalizado que recibiste para consultar tus pases y confirmar tu asistencia.':'Este enlace no es válido o ya no está disponible. Solicita un nuevo enlace a quien te invitó.')}catch{guest=null;renderGuest();text('invite-notice','No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.')} }
+function applyInvitationOrder(order) {
+  const main = $('invitation-content');
+  const sections = [...main.children].filter(element => element.hasAttribute('data-section-entry'));
+  const ordered = invitationSectionOrder(order);
+  const lookup = new Map(sections.map(section => [section.id, section]));
+  if (ordered.every((id, index) => sections[index]?.id === id)) return;
+
+  // Reordena los nodos reales para mantener el orden de lectura y navegación por teclado.
+  for (const id of ordered) {
+    const section = lookup.get(id);
+    if (section) main.append(section);
+  }
+}
+
+async function init(){setupArt();renderEvent();try{const data=await rpc('lia_invitation',{p_token:token||null});event={...DEFAULT_EVENT,...data.event};guest=data.valid?data.guest:null;applyInvitationOrder(event.section_order);renderEvent();renderGuest();renderCalendarLink();if(!guest)text('invite-notice',data.generic?'Abre el enlace personalizado que recibiste para consultar tus pases y confirmar tu asistencia.':'Este enlace no es válido o ya no está disponible. Solicita un nuevo enlace a quien te invitó.')}catch{guest=null;renderGuest();text('invite-notice','No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.')} }
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function setupScrollTransitions() {
@@ -101,7 +115,7 @@ function setupScrollTransitions() {
 
   function updateActiveSection() {
     pendingFrame = 0;
-    const visible = sections.filter(section => !section.hidden);
+    const visible = [...$('invitation-content').querySelectorAll('[data-section-entry]:not([hidden])')];
     const bottom = window.scrollY + window.innerHeight;
     const guide = window.scrollY + window.innerHeight * .54;
     const last = visible[visible.length - 1];
@@ -313,11 +327,11 @@ function openEnvelope() {
     invitation.inert = true;
     invitation.classList.add('is-revealing');
     invitation.hidden = false;
-    afterAnimation(home, 'envelope-dissolve', 640, finishOpening);
+    afterAnimation(home, 'envelope-dissolve', 790, finishOpening);
   }
 
   home.classList.add('is-opening');
-  afterAnimation(home.querySelector('.envelope-letter'), 'envelope-letter-rise', 1320, startReveal);
+  afterAnimation(home.querySelector('.envelope-letter'), 'envelope-letter-rise', 1550, startReveal);
 }
 
 $('open-envelope').addEventListener('click', openEnvelope);

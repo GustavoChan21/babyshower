@@ -150,22 +150,25 @@
   border-radius:24px;
   box-shadow:0 22px 68px #68344020;
 }
-/* Las flores se atenúan sobre el color crema de ambas portadas. */
+/* El degradado central se apaga antes del texto de la ilustración.
+   Las dos reservas elípticas conservan completas las colmenas laterales. */
 .hero .art-top,
 .envelope-art {
-  --floral-fade:linear-gradient(to bottom,
-    #000 30%, #000f 37%, #000e 50%, #000b 62%,
-    #0008 73%, #0004 84%, #0002 91%, transparent 100%);
+  --floral-fade:
+    linear-gradient(to bottom, #000 21%, #000f 32%, #000e 43%, #000b 54%,
+      #0008 64%, #0004 73%, #0001 82%, transparent 87%),
+    radial-gradient(ellipse 10.6% 30% at 21% 58%, #0009 35%, #0007 61%, #0003 84%, transparent 100%),
+    radial-gradient(ellipse 11.1% 29% at 79.6% 63%, #0009 35%, #0007 61%, #0003 84%, transparent 100%);
   -webkit-mask-image:var(--floral-fade);
   mask-image:var(--floral-fade);
 }
-.hero .art-top { aspect-ratio:1024/330; }
-.hero .hero-content { margin-top:clamp(-37px, -3vw, -17px); }
+.hero .art-top { aspect-ratio:1024/420; }
+.hero .hero-content { margin-top:clamp(-60px, -6vw, -29px); }
 .envelope-art {
   position:absolute;
   z-index:-1;
   inset:0 0 auto;
-  aspect-ratio:1024/334;
+  aspect-ratio:1024/420;
   background:url('./invitacion.png') top center / 100% auto no-repeat;
   border-radius:24px 24px 0 0;
 }
@@ -265,41 +268,52 @@
 .envelope-home.is-opening { pointer-events:none; }
 .envelope-home.is-handoff { position:absolute; inset:0 0 auto; z-index:9; }
 @media (prefers-reduced-motion:no-preference) {
-  .is-opening .envelope-flap {
-    animation:envelope-unfold 640ms cubic-bezier(.32,.04,.23,1) both;
+  .is-opening .envelope-paper {
+    animation:envelope-lift 1380ms cubic-bezier(.2,.64,.28,1) both;
   }
-  .is-opening .envelope-seal { animation:envelope-unseal 270ms ease-out both; }
+  .is-opening .envelope-flap {
+    animation:envelope-unfold 740ms cubic-bezier(.32,.04,.23,1) both;
+  }
+  .is-opening .envelope-seal { animation:envelope-unseal 340ms ease-out both; }
   .is-opening .envelope-letter {
-    animation:envelope-letter-rise 1170ms cubic-bezier(.22,.66,.25,1) both;
+    animation:envelope-letter-rise 1380ms cubic-bezier(.22,.66,.25,1) both;
   }
   .is-opening .envelope-intro,
   .is-opening .envelope-cover h1,
   .is-opening .envelope-guest,
   .is-opening .envelope-trigger > .rose-button {
-    animation:envelope-caption-dim 780ms ease-in-out both;
+    animation:envelope-caption-dim 850ms ease-in-out both;
   }
-  .envelope-home.is-handoff { animation:envelope-dissolve 510ms ease-in-out both; }
-  .invitation.is-revealing { animation:invitation-appear 510ms cubic-bezier(.2,.63,.25,1) both; }
+  .envelope-home.is-handoff { animation:envelope-dissolve 670ms ease-in-out both; }
+  .invitation.is-revealing { animation:invitation-appear 670ms cubic-bezier(.2,.63,.25,1) both; }
+  .invitation.is-revealing .hero-content { animation:invitation-titles-rise 650ms 20ms cubic-bezier(.18,.7,.25,1) both; }
 
+  @keyframes envelope-lift {
+    0% { transform:translateY(0) scale(1); }
+    16% { transform:translateY(4px) scale(.99); }
+    45% { transform:translateY(-7px) scale(1.015); }
+    100% { transform:translateY(-5px) scale(1.015); }
+  }
   @keyframes envelope-unseal {
     0% { opacity:1; transform:translate(-50%,-30%) scale(1); }
-    36% { opacity:1; transform:translate(-50%,-30%) scale(1.12); }
-    100% { opacity:0; transform:translate(-50%,-48%) scale(.8); }
+    32% { opacity:1; transform:translate(-50%,-33%) scale(1.14) rotate(-8deg); }
+    100% { opacity:0; transform:translate(-50%,-65%) scale(.75) rotate(-14deg); }
   }
   @keyframes envelope-unfold {
-    0%, 13% { transform:perspective(680px) rotateX(0); z-index:3; }
+    0%, 17% { transform:perspective(680px) rotateX(0); z-index:3; }
     47% { transform:perspective(680px) rotateX(90deg); z-index:3; }
     48% { z-index:0; }
-    100% { transform:perspective(680px) rotateX(164deg); z-index:0; }
+    80% { transform:perspective(680px) rotateX(169deg); }
+    100% { transform:perspective(680px) rotateX(158deg); z-index:0; }
   }
   @keyframes envelope-letter-rise {
-    0%, 32% { opacity:0; transform:translateY(16%) scale(.96); }
+    0%, 33% { opacity:0; transform:translateY(16%) scale(.96); }
     45% { opacity:1; transform:translateY(4%) scale(.98); }
-    83% { opacity:1; transform:translateY(-88%) scale(1); }
-    100% { opacity:1; transform:translateY(-84%) scale(1); }
+    77% { opacity:1; transform:translateY(-94%) scale(1.04); }
+    93%, 100% { opacity:1; transform:translateY(-89%) scale(1.03); }
   }
   @keyframes envelope-caption-dim {
-    0%, 36% { opacity:1; }
+    0%, 32% { opacity:1; }
     100% { opacity:.12; }
   }
   @keyframes envelope-dissolve {
@@ -307,7 +321,11 @@
     to { opacity:0; }
   }
   @keyframes invitation-appear {
-    from { opacity:.38; transform:translateY(12px); }
+    from { opacity:.28; transform:translateY(18px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+  @keyframes invitation-titles-rise {
+    from { opacity:.3; transform:translateY(23px); }
     to { opacity:1; transform:translateY(0); }
   }
   .music-toggle.is-playing { animation:music-pulse 1500ms ease-out 3; }
@@ -360,3 +378,45 @@
 .settings-card .switch-field input { accent-color:#a65e67; }
 .gift-settings legend { color:#71484c; margin-bottom:8px; font-size:14px; }
 .gift-setting-note { font-size:13px; color:#725a52; margin:9px 0 0; }
+
+/* La floración enmarca la tarjeta sin cubrir los números. */
+.gift-card--blossom {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding-top:72px;
+}
+.gift-card--blossom::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0 0 auto;
+  height:102px;
+  background:url('./invitacion.png') center 0 / 100% auto no-repeat;
+  -webkit-mask-image:linear-gradient(#000 8%,#000b 37%,#0005 60%,transparent 92%);
+  mask-image:linear-gradient(#000 8%,#000b 37%,#0005 60%,transparent 92%);
+  pointer-events:none;
+}
+.section-order-list {
+  display:grid;
+  gap:7px;
+  list-style:none;
+  padding:0;
+  margin:0;
+}
+.section-order-row {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px 10px;
+  padding:8px 10px;
+  border:1px solid #eddbd6;
+  border-radius:10px;
+  background:#fff9f5;
+}
+.section-order-name { font-size:14px; font-weight:700; color:#75484c; }
+.section-order-actions { display:flex; gap:6px; }
+.section-order-actions .outline-button { padding:5px 9px; font-size:12px; }
+.section-order-actions button:disabled { opacity:.5; cursor:default; }
+.section-order-status { font-size:13px; color:#72534d; min-height:1.3em; margin:8px 0; }

@@ -38,3 +38,9 @@ En el panel, abre Configuración → Regalo por transferencia. Agrega los 16 dí
 Esta versión agrega cinco campos de regalo a la configuración del evento. En el proyecto de Lía la migración ya está aplicada. Para otro proyecto, ejecuta el SQL incluido siguiendo las instrucciones de instalación.
 
 La invitación abre en una portada con sobre. La música intenta comenzar al cargar el enlace. Si el navegador bloquea la reproducción automática con sonido, se reintenta al tocar «Abrir invitación».
+
+## Orden de las secciones
+
+En **Configuración → Orden de la invitación**, mueve las secciones con **Subir** o **Bajar** y guarda. El orden inicial pone **Un detalle para Lía** inmediatamente antes de **Confirmación de asistencia**. El sobre se conserva como entrada y las secciones ocultas mantienen su posición configurada.
+
+La actualización usa el campo `section_order`. Ejecuta el archivo SQL incluido si instalas la invitación en otro proyecto.
