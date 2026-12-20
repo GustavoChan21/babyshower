@@ -9,7 +9,12 @@ function show(id,yes){$(id).hidden=!yes}
 const text=(id,value)=>$(id).textContent=value??'';
 function applyDesign(design){design=DESIGNS.some(d=>d.id===design)?design:'esquinas';$('cover').className='hero hero-design-'+design;const art=coverArt(design);$('hero-top').innerHTML=art.top;$('hero-stage').innerHTML=art.stage}
 function setupArt(){document.querySelectorAll('[data-friends]').forEach(n=>{const [l,r]=n.dataset.friends.split(',');n.innerHTML=sectionFriends(l,r)});$('canopy').innerHTML=flight('canopy-flight');$('footer-flight').innerHTML=flight('footer-flight');const petals=document.querySelector('.petals');for(let i=0;i<10;i++){const n=el('span');n.style.left=(i*19%100)+'%';n.style.animationDelay=(i*1.7)+'s';n.style.animationDuration=(14+i%4*3)+'s';petals.append(n)}}
-function renderEvent(){text('baby',event.baby);text('footer-name',event.baby);document.title=event.baby+' · Baby Shower';text('hero-date',dateLabel(event.event_date)+' · '+timeLabel(event.event_time));text('event-message',event.message);text('event-date',dateLabel(event.event_date));text('event-time',timeLabel(event.event_time));text('venue',guest?(event.venue||'Ubicación por confirmar'):'Consulta tu invitación personalizada');text('address',guest?event.address:'');const maps=guest?(httpsUrl(event.map_url)||(event.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(event.address):'')):'';show('maps',!!maps);if(maps)$('maps').href=maps;else $('maps').removeAttribute('href');applyDesign(preview||event.hero_design);
+function displayBabyName() {
+  const name = event.baby.trim();
+  return /^lia sheccid$/i.test(name) ? 'Lía Sheccid' : name;
+}
+
+function renderEvent(){const name=displayBabyName();text('baby',name);$('baby').classList.toggle('editorial-name',name==='Lía Sheccid');text('footer-name',name);document.title=name+' · Baby Shower';text('hero-date',dateLabel(event.event_date)+' · '+timeLabel(event.event_time));text('event-message',event.message);text('event-date',dateLabel(event.event_date));text('event-time',timeLabel(event.event_time));text('venue',guest?(event.venue||'Ubicación por confirmar'):'Consulta tu invitación personalizada');text('address',guest?event.address:'');const maps=guest?(httpsUrl(event.map_url)||(event.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(event.address):'')):'';show('maps',!!maps);if(maps)$('maps').href=maps;else $('maps').removeAttribute('href');applyDesign(preview||event.hero_design);
  updateMedia();
  tick();
 }
@@ -198,7 +203,7 @@ function renderCalendarLink() {
   const calendarTime = date => date.toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: 'Baby Shower de ' + event.baby,
+    text: 'Baby Shower de ' + displayBabyName(),
     dates: calendarTime(start) + '/' + calendarTime(end),
     stz: timezone,
     etz: timezone

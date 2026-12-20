@@ -83,3 +83,33 @@
     to { opacity: 1; translate: 0 0; }
   }
 }
+
+/* Portada editorial */
+.invitation .invite-header .wordmark {
+  color: #853e48;
+  font-family: 'Carattere', 'Segoe Script', Georgia, cursive;
+  font-size: clamp(21px, 5.7vw, 26px);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.invitation .hero .hero-content h1 {
+  color: #914650;
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-size: clamp(38px, 10.5vw, 76px);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+}
+
+.invitation .hero .hero-content .editorial-name {
+  color: #833641;
+  font-family: 'Carattere', 'Segoe Script', Georgia, cursive;
+  font-size: clamp(44px, 16vw, 102px);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.03;
+}
