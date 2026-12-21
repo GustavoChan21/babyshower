@@ -1,4 +1,4 @@
-import {$,rpc,DEFAULT_EVENT,DEFAULT_GIFT_MESSAGE,invitationSectionOrder,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js?v=20261220-10';
+import {$,rpc,DEFAULT_EVENT,DEFAULT_GIFT_MESSAGE,invitationSectionOrder,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,validToken,el,flight,coverArt,sectionFriends} from './config.js?v=20261220-13';
 let event={...DEFAULT_EVENT},guest=null,token='',choice=null,loading=false;
 const query=new URLSearchParams(location.search);
 const initialHash=location.hash.slice(1);

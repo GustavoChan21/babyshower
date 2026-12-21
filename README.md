@@ -51,3 +51,8 @@ La actualización usa el campo `section_order`. Ejecuta el archivo SQL incluido 
 En **Control de invitados**, crea o edita la invitación y ajusta **Mostrar «Regalo por transferencia»**. El cambio corresponde solo al enlace guardado. Los enlaces existentes incluyen el regalo si está activo en la configuración general, salvo los que marques para ocultarlo. Un enlace que lo oculta no recibe el número de tarjeta ni otros datos de transferencia. Si desactivas el regalo en la configuración general se oculta en todos los enlaces.
 
 Esta actualización agrega el campo `gift_visible` a la tabla de invitados. En el proyecto de Lía la migración ya está aplicada. Para otro proyecto, ejecuta el SQL incluido.
+
+
+## Tercera pista de música
+
+En **Configuración → Música y video → Música de fondo**, elige **Audio 3 · I'm sorry mom** y guarda. La pista se incluye como `musica-3.m4a` en la raíz. El video de la invitación conserva su ajuste independiente.

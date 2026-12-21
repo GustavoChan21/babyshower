@@ -153,7 +153,8 @@
 /* El degradado central se apaga antes del texto de la ilustración.
    Las dos reservas elípticas conservan completas las colmenas laterales. */
 .hero .art-top,
-.envelope-art {
+.envelope-art,
+.gift-card--blossom::before {
   --floral-fade:
     linear-gradient(to bottom, #000 21%, #000f 32%, #000e 43%, #000b 54%,
       #0008 64%, #0004 73%, #0001 82%, transparent 87%),
@@ -384,17 +385,15 @@
   position:relative;
   isolation:isolate;
   overflow:hidden;
-  padding-top:72px;
+  padding-top:clamp(120px, 38vw, 174px);
 }
 .gift-card--blossom::before {
   content:"";
   position:absolute;
   z-index:-1;
   inset:0 0 auto;
-  height:102px;
-  background:url('./invitacion.png') center 0 / 100% auto no-repeat;
-  -webkit-mask-image:linear-gradient(#000 8%,#000b 37%,#0005 60%,transparent 92%);
-  mask-image:linear-gradient(#000 8%,#000b 37%,#0005 60%,transparent 92%);
+  aspect-ratio:1024/420;
+  background:url('./invitacion.png') top center / 100% auto no-repeat;
   pointer-events:none;
 }
 .section-order-list {
