@@ -155,6 +155,57 @@ create policy lia_media_insert_admin on storage.objects for insert to authentica
 drop policy if exists lia_media_delete_admin on storage.objects;
 create policy lia_media_delete_admin on storage.objects for delete to authenticated using(bucket_id='lia-media' and (select lia_private.is_admin()));
 
+-- Gastos y abonos privados del organizador. Los importes están en centavos de MXN.
+create table if not exists public.lia_expenses (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 1 and 120),
+  total_cents integer not null check (total_cents between 1 and 1000000000),
+  paid_cents integer not null default 0,
+  created_at timestamptz not null default now(),
+  constraint lia_expenses_balance check (paid_cents between 0 and total_cents)
+);
+create table if not exists public.lia_expense_payments (
+  id uuid primary key default gen_random_uuid(),
+  expense_id uuid not null references public.lia_expenses(id) on delete cascade,
+  amount_cents integer not null check (amount_cents between 1 and 1000000000),
+  paid_on date,
+  method text not null default '' check (char_length(method) <= 40),
+  note text not null default '' check (char_length(note) <= 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists lia_expense_payments_expense_idx on public.lia_expense_payments(expense_id);
+
+alter table public.lia_expenses enable row level security;
+alter table public.lia_expense_payments enable row level security;
+revoke all on public.lia_expenses, public.lia_expense_payments from public, anon, authenticated;
+grant select, delete on public.lia_expenses, public.lia_expense_payments to authenticated;
+grant insert(title,total_cents), update(title,total_cents) on public.lia_expenses to authenticated;
+grant insert(expense_id,amount_cents,paid_on,method,note) on public.lia_expense_payments to authenticated;
+
+drop policy if exists lia_expenses_admin_all on public.lia_expenses;
+create policy lia_expenses_admin_all on public.lia_expenses for all to authenticated
+  using ((select lia_private.is_admin())) with check ((select lia_private.is_admin()));
+drop policy if exists lia_expense_payments_admin_all on public.lia_expense_payments;
+create policy lia_expense_payments_admin_all on public.lia_expense_payments for all to authenticated
+  using ((select lia_private.is_admin())) with check ((select lia_private.is_admin()));
+
+-- La actualización del gasto serializa los abonos concurrentes. El saldo se valida en la misma transacción.
+create or replace function lia_private.sync_expense_payment() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.lia_expenses set paid_cents=paid_cents+new.amount_cents where id=new.expense_id;
+    return new;
+  end if;
+  update public.lia_expenses set paid_cents=paid_cents-old.amount_cents where id=old.expense_id;
+  return old;
+end;
+$$;
+revoke all on function lia_private.sync_expense_payment() from public, anon, authenticated;
+drop trigger if exists lia_expense_payment_sync on public.lia_expense_payments;
+create trigger lia_expense_payment_sync after insert or delete on public.lia_expense_payments
+for each row execute function lia_private.sync_expense_payment();
+
 -- Autorizar administrador (crear primero el usuario desde Authentication > Users).
 -- Cambiar el UUID del ejemplo por el UUID auténtico, y ejecutar sólo esa línea:
 -- INSERT INTO lia_private.admins(user_id) VALUES ('00000000-0000-0000-0000-000000000000') ON CONFLICT DO NOTHING;

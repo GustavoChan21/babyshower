@@ -426,3 +426,27 @@
 .guest-gift-toggle input { accent-color:#9b565b; flex:none; margin:2px 0 0; }
 .guest-gift-setting .gift-setting-note { margin:6px 0 0; }
 .guest-cell .guest-gift-hidden { color:#79464c; font-weight:600; }
+
+/* Control de gastos */
+.expenses-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.expenses-metrics strong { color:#783c46; font-variant-numeric:tabular-nums; }
+.expense-list { display:grid; gap:12px; margin-top:12px; }
+.expense-card { display:grid; gap:10px; border:1px solid #eddbd6; border-radius:12px; padding:13px; background:#fff9f5; }
+.expense-card-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.expense-card-heading h3 { margin:0; color:#663a43; overflow-wrap:anywhere; }
+.expense-amounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0; }
+.expense-amounts dt { color:#71545a; font-size:13px; }
+.expense-amounts dd { margin:3px 0 0; font-weight:700; color:#603842; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.expense-actions { flex-wrap:wrap; }
+.expense-actions button:disabled { cursor:default; opacity:.5; }
+.expense-history summary { color:#81505a; font-size:14px; font-weight:600; cursor:pointer; }
+.expense-payments { list-style:none; margin:8px 0 0; padding:0; }
+.expense-payments li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-top:1px solid #eddbd6; }
+.expense-payments li span { display:block; color:#70565a; font-size:13px; overflow-wrap:anywhere; }
+.expense-dialog { border:1px solid #eddbd6; margin:auto; }
+.expense-dialog::backdrop { background:#3c282780; }
+@media (max-width:600px) {
+  .expenses-metrics { grid-template-columns:1fr; gap:8px; }
+  .expenses-metrics article { padding:10px 14px; }
+  .expenses-metrics strong { font-size:22px; }
+}

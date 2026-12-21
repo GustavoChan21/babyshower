@@ -12,12 +12,26 @@ async function accessToken(){const s=state.session;if(!s)throw Error('Inicia ses
 async function api(path,options={}){return request(path,{...options,token:await accessToken()})}
 async function authorize(){if(!await rpc('lia_is_admin',{},await accessToken()))throw Error('Esta cuenta no está autorizada para organizar el evento.')}
 function openLogin(message=''){show('loading-screen',false);show('organizer',false);show('guest-modal',false);show('login-screen',true);txt('login-notice',message);show('login-notice',!!message)}
-async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
+async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];expenses=[];latestExpenseLoad++;if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
 async function openOrganizer(){await authorize();await Promise.all([loadGuests(),loadSettings()]);show('loading-screen',false);show('login-screen',false);show('organizer',true);renderGuests()}
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-button').disabled=true;txt('login-button','Ingresando…');show('login-notice',false);try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('login-email').value.trim(),password:$('login-password').value}});sessionStore(sessionFrom(data));$('login-password').value='';await openOrganizer()}catch(e){sessionStore(null);openLogin(e.message==='Email not confirmed'?'Confirma tu correo de Supabase y vuelve a entrar.':e.message)}finally{$('login-button').disabled=false;txt('login-button','Entrar al panel')}});
 $('logout').addEventListener('click',signOut);
 async function start(){try{const raw=sessionStorage.getItem(SESSION_KEY);if(raw){state.session=JSON.parse(raw);await openOrganizer();return}}catch(e){sessionStore(null);openLogin('Inicia sesión nuevamente.');return}openLogin()}
-function selectTab(name){tab=name;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));show('guests-view',name==='guests');show('settings-view',name==='settings');txt('page-title',name==='guests'?'Control de invitados':'Configuración del evento');txt('page-subtitle',name==='guests'?'Gestiona invitaciones, pases y confirmaciones.':'Los cambios guardados se reflejan en todas las invitaciones.');if(name==='settings'&&!settingsLoaded)loadSettings().catch(e=>notice(e.message,true))}
+function selectTab(name){
+ tab=name;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+ for (const view of ['guests','expenses','settings']) show(view+'-view',view===name);
+ const labels = {
+  guests:['Control de invitados','Gestiona invitaciones, pases y confirmaciones.'],
+  expenses:['Control de gastos','Consulta los importes, registra abonos y revisa el saldo por concepto.'],
+  settings:['Configuración del evento','Los cambios guardados se reflejan en todas las invitaciones.']
+ };
+ const [title,description] = labels[name];
+ txt('page-title',title);
+ txt('page-subtitle',description);
+ if (name==='settings'&&!settingsLoaded) loadSettings().catch(e=>notice(e.message,true));
+ if (name==='expenses') loadExpenses();
+}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
 async function loadGuests(){state.guests=await api('/rest/v1/lia_guests?select=*&order=created_at.desc')||[];renderGuests()}
 async function loadSettings(){const rows=await api('/rest/v1/lia_event?select=*&id=eq.1');if(!rows?.length)throw Error('No se encontró la configuración del evento. Vuelve a ejecutar supabase.sql.');state.event={...DEFAULT_EVENT,...rows[0]};settingsLoaded=true;renderSettings();txt('side-date',dateLabel(state.event.event_date));txt('admin-kicker','BABY SHOWER · '+state.event.baby.toUpperCase())}
@@ -115,4 +129,163 @@ async function upload(file,kind){if(!file||state.uploading)return;if(!allowedMim
 $('upload-music').addEventListener('change',()=>upload($('upload-music').files?.[0],'music'));$('upload-video').addEventListener('change',()=>upload($('upload-video').files?.[0],'video'));
 $('settings-form').addEventListener('submit',async e=>{e.preventDefault();if(state.busy||state.uploading)return;const music=$('set-music').value.trim(),video=$('set-video').value.trim(),map=$('set-map').value.trim();if((music&&!isMusicTrack(music)&&!httpsUrl(music))||(video&&!httpsUrl(video))||(map&&!httpsUrl(map))){notice('Los enlaces personalizados deben usar HTTPS.',true);return}const baby=$('set-baby').value.trim();if(!baby){notice('Escribe el nombre de la bebé.',true);return}const gift=giftSettings();if(!gift)return;state.busy=true;$('save-settings').disabled=true;try{const body={...gift,section_order:invitationSectionOrder(state.event.section_order),baby,event_date:$('set-date').value,event_time:$('set-time').value,venue:$('set-venue').value.trim(),address:$('set-address').value.trim(),map_url:map,music,music_title:$('set-music-title').value.trim(),video,video_sound:$('set-video-sound').checked,message:$('set-message').value.trim(),hero_design:state.event.hero_design,updated_at:new Date().toISOString()};const result=await api('/rest/v1/lia_event?id=eq.1',{method:'PATCH',body,headers:{Prefer:'return=representation'}});if(!result?.length)throw Error('No se guardaron cambios. Verifica permisos.');await loadSettings();notice('Configuración guardada.')}catch(e){notice(e.message,true)}finally{state.busy=false;$('save-settings').disabled=false}});
 setInterval(()=>{if(state.session&&tab==='guests'&&document.visibilityState==='visible'&&!state.busy)loadGuests().catch(()=>{})},20000);
+// Gastos privados del organizador
+const money = new Intl.NumberFormat('es-MX', {style:'currency', currency:'MXN'});
+const mxn = cents => money.format(cents / 100);
+const expenseDialog = $('expense-dialog');
+let expenses = [];
+let expenseEditor = null;
+let savingExpense = false;
+let latestExpenseLoad = 0;
+
+function parseCents(value) {
+  const [whole, decimal = ''] = value.trim().replace(',', '.').split('.');
+  if (!/^\d+$/.test(whole) || !/^\d{0,2}$/.test(decimal) || (value.match(/[.,]/g)||[]).length > 1) return 0;
+  const cents = Number(whole) * 100 + Number(decimal.padEnd(2, '0'));
+  return Number.isSafeInteger(cents) && cents <= 1000000000 ? cents : 0;
+}
+
+async function loadExpenses() {
+  const loadId = ++latestExpenseLoad;
+  const session = state.session;
+  txt('expenses-status', 'Cargando gastos…');
+  try {
+    const data = await api('/rest/v1/lia_expenses?select=id,title,total_cents,paid_cents,lia_expense_payments(id,amount_cents,paid_on,method,note,created_at)&order=created_at.asc,title.asc');
+    if (loadId !== latestExpenseLoad || !state.session || !session) return;
+    expenses = Array.isArray(data) ? data : [];
+    renderExpenses();
+  } catch {
+    if (loadId === latestExpenseLoad) txt('expenses-status', 'No se pudieron cargar los gastos. Pulsa Actualizar para reintentar.');
+  }
+}
+
+function renderExpenses() {
+  const list = $('expense-list');
+  const expanded = new Set([...list.querySelectorAll('details[open]')].map(node => node.dataset.expenseId));
+  list.replaceChildren();
+  const totals = expenses.reduce((result, expense) => ({
+    total: result.total + expense.total_cents,
+    paid: result.paid + expense.paid_cents
+  }), {total:0, paid:0});
+  txt('expenses-total', mxn(totals.total));
+  txt('expenses-paid', mxn(totals.paid));
+  txt('expenses-balance', mxn(totals.total - totals.paid));
+  const unpaid = expenses.filter(expense => expense.paid_cents < expense.total_cents).length;
+  txt('expenses-status', expenses.length ? expenses.length + ' gastos · ' + unpaid + ' con saldo pendiente' : 'Aún no hay gastos registrados.');
+
+  for (const expense of expenses) {
+    const balance = expense.total_cents - expense.paid_cents;
+    const card = el('article','expense-card');
+    const header = el('div','expense-card-heading');
+    header.append(el('h3','',expense.title),el('span','status-badge '+(balance === 0 ? 'yes' : 'pending'),balance === 0 ? 'Pagado' : 'Pendiente'));
+    const amounts = el('dl','expense-amounts');
+    for (const [label,cents] of [['Total',expense.total_cents],['Pagado',expense.paid_cents],['Saldo',balance]]) {
+      const entry = el('div');
+      entry.append(el('dt','',label),el('dd','',mxn(cents)));
+      amounts.append(entry);
+    }
+    const controls = el('div','button-row expense-actions');
+    const add = makeButton('Agregar abono a '+expense.title,'Agregar abono',()=>openExpenseEditor('payment',expense));
+    add.disabled = balance === 0;
+    controls.append(add,makeButton('Editar gasto '+expense.title,'Editar gasto',()=>openExpenseEditor('edit',expense)),
+      makeButton('Eliminar gasto '+expense.title,'Eliminar',()=>removeExpenseRecord(expense)));
+
+    const history = el('details','expense-history');
+    history.dataset.expenseId = expense.id;
+    history.open = expanded.has(expense.id);
+    const payments = [...(expense.lia_expense_payments||[])].sort((a,b)=>(b.paid_on||b.created_at).localeCompare(a.paid_on||a.created_at));
+    history.append(el('summary','','Historial de pagos ('+payments.length+')'));
+    if (!payments.length) history.append(el('p','','Todavía no se registran abonos.'));
+    else {
+      const rows=el('ul','expense-payments');
+      for (const payment of payments) {
+        const row=el('li');
+        const values=el('div');
+        values.append(el('strong','',mxn(payment.amount_cents)),
+          el('span','',[payment.paid_on ? dateLabel(payment.paid_on) : 'Sin fecha',payment.method||'Método sin especificar',payment.note].filter(Boolean).join(' · ')));
+        row.append(values,makeButton('Eliminar abono de '+mxn(payment.amount_cents),'Eliminar abono',()=>removeExpenseRecord(expense,payment)));
+        rows.append(row);
+      }
+      history.append(rows);
+    }
+    card.append(header,amounts,controls,history);
+    list.append(card);
+  }
+}
+
+function openExpenseEditor(mode, expense=null) {
+  $('expense-form').reset();
+  const payment = mode === 'payment';
+  expenseEditor = { mode, expense };
+  show('expense-form-error',false);
+  show('expense-payment-fields',payment);
+  show('expense-name-field',!payment);
+  show('expense-dialog-context',Boolean(expense));
+  txt('expense-dialog-context',expense ? expense.title+' · Saldo actual '+mxn(expense.total_cents-expense.paid_cents) : '');
+  txt('expense-dialog-title',payment?'Agregar abono':mode==='edit'?'Editar gasto':'Nuevo gasto');
+  txt('expense-amount-label',payment?'Monto del abono (MXN)':'Importe total (MXN)');
+  txt('save-expense',payment?'Guardar abono':'Guardar gasto');
+  $('expense-name').required = !payment;
+  $('expense-name').value = expense && !payment ? expense.title : '';
+  $('expense-amount').value = expense && !payment ? (expense.total_cents / 100).toFixed(2) : '';
+  $('expense-amount').max = payment ? ((expense.total_cents-expense.paid_cents)/100).toFixed(2) : '10000000';
+  expenseDialog.showModal();
+  $(payment?'expense-amount':'expense-name').focus();
+}
+
+function expenseError(error) {
+  return error?.code === '23514' ? 'El saldo cambió o el importe no es válido. Actualiza el listado y revisa los montos.' : error.message;
+}
+
+async function removeExpenseRecord(expense, payment=null) {
+  if (savingExpense) return;
+  const question = payment ? '¿Eliminar este abono y actualizar el saldo?' : '¿Eliminar «'+expense.title+'» y su historial de pagos?';
+  if (!confirm(question)) return;
+  savingExpense = true;
+  try {
+    const table = payment ? 'lia_expense_payments' : 'lia_expenses';
+    const id = (payment || expense).id;
+    await api('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'DELETE'});
+    await loadExpenses();
+    notice(payment?'Abono eliminado.':'Gasto eliminado.');
+  } catch (error) {
+    notice(expenseError(error),true);
+  } finally {
+    savingExpense=false;
+  }
+}
+
+$('new-expense').addEventListener('click',()=>openExpenseEditor('new'));
+$('refresh-expenses').addEventListener('click',loadExpenses);
+for (const id of ['close-expense','cancel-expense']) $(id).addEventListener('click',()=>expenseDialog.close());
+$('expense-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (!expenseEditor || savingExpense) return;
+  const {mode,expense} = expenseEditor;
+  const cents = parseCents($('expense-amount').value);
+  const title = $('expense-name').value.trim();
+  const payment = mode === 'payment';
+  const formError = message => { txt('expense-form-error',message);show('expense-form-error',true); };
+  if (!cents || (!payment && !title)) return formError('Completa el concepto y un importe válido.');
+  if (payment && cents > expense.total_cents-expense.paid_cents) return formError('El abono no puede superar el saldo pendiente.');
+  if (mode==='edit' && cents<expense.paid_cents) return formError('El total debe cubrir el importe ya pagado.');
+  savingExpense=true;
+  $('save-expense').disabled=true;
+  show('expense-form-error',false);
+  try {
+    const path = payment ? '/rest/v1/lia_expense_payments' : '/rest/v1/lia_expenses'+(mode==='edit'?'?id=eq.'+encodeURIComponent(expense.id):'');
+    const body = payment ? {expense_id:expense.id,amount_cents:cents,paid_on:$('expense-date').value||null,
+      method:$('expense-method').value,note:$('expense-note').value.trim()} : {title,total_cents:cents};
+    await api(path,{method:mode==='edit'?'PATCH':'POST',body});
+    expenseDialog.close();
+    await loadExpenses();
+    notice(payment?'Abono guardado.':'Gasto guardado.');
+  } catch (error) {
+    formError(expenseError(error));
+  } finally {
+    savingExpense=false;
+    $('save-expense').disabled=false;
+  }
+});
+
 start();

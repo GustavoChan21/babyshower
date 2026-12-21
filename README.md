@@ -56,3 +56,7 @@ Esta actualización agrega el campo `gift_visible` a la tabla de invitados. En e
 ## Tercera pista de música
 
 En **Configuración → Música y video → Música de fondo**, elige **Audio 3 · I'm sorry mom** y guarda. La pista se incluye como `musica-3.m4a` en la raíz. El video de la invitación conserva su ajuste independiente.
+
+## Control de gastos
+
+En el panel, abre **Gastos** para consultar totales, abonos y saldos en MXN. Usa **Nuevo gasto** para registrar un concepto y **Agregar abono** para un pago. Puedes consultar el historial debajo de cada gasto. Los gastos y pagos están protegidos con las mismas cuentas autorizadas del panel. El ZIP incluye el esquema y no incluye datos financieros ni credenciales.
