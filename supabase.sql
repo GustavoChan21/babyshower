@@ -206,6 +206,11 @@ drop trigger if exists lia_expense_payment_sync on public.lia_expense_payments;
 create trigger lia_expense_payment_sync after insert or delete on public.lia_expense_payments
 for each row execute function lia_private.sync_expense_payment();
 
+alter table public.lia_expenses
+  add column if not exists category text not null default 'Sin categoría'
+  check (char_length(btrim(category)) between 1 and 80);
+grant insert(category), update(category) on public.lia_expenses to authenticated;
+
 -- Autorizar administrador (crear primero el usuario desde Authentication > Users).
 -- Cambiar el UUID del ejemplo por el UUID auténtico, y ejecutar sólo esa línea:
 -- INSERT INTO lia_private.admins(user_id) VALUES ('00000000-0000-0000-0000-000000000000') ON CONFLICT DO NOTHING;

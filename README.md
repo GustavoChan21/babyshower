@@ -60,3 +60,5 @@ En **Configuración → Música y video → Música de fondo**, elige **Audio 3 
 ## Control de gastos
 
 En el panel, abre **Gastos** para consultar totales, abonos y saldos en MXN. Usa **Nuevo gasto** para registrar un concepto y **Agregar abono** para un pago. Puedes consultar el historial debajo de cada gasto. Los gastos y pagos están protegidos con las mismas cuentas autorizadas del panel. El ZIP incluye el esquema y no incluye datos financieros ni credenciales.
+
+Los gastos se muestran agrupados por categoría con sus subtotales de total, pagado y saldo. En **Gastos → Nuevo gasto** o **Editar gasto**, elige una categoría o selecciona **Nueva categoría** para crear otra. El filtro cambia el desglose visible y las cifras superiores siguen mostrando todo el evento.

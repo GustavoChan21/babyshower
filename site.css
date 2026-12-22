@@ -450,3 +450,14 @@
   .expenses-metrics article { padding:10px 14px; }
   .expenses-metrics strong { font-size:22px; }
 }
+
+/* Desglose de gastos por categoría */
+.expense-category-filter { max-width:330px; }
+.expense-group { display:grid; gap:8px; padding:10px; border:1px solid #e6ceca; border-radius:13px; background:#fffcf8; }
+.expense-group + .expense-group { margin-top:4px; }
+.expense-group-header { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); align-items:center; gap:10px; padding:9px; border-radius:8px; background:#f7ece8; }
+.expense-group-header h3 { margin:0; color:#603842; font-size:1rem; overflow-wrap:anywhere; }
+.expense-group-header span { font-size:13px; color:#71545a; }
+.expense-group-cards { display:grid; gap:8px; }
+.expense-card-heading h4 { margin:0; color:#663a43; font-size:1rem; overflow-wrap:anywhere; }
+@media (max-width:620px) { .expense-group-header { grid-template-columns:1fr; } }

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https: blob:; connect-src 'self' https://nidwabohuzimqggskkjz.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>Organizador · Baby Shower Lia</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261220-14">
+<title>Organizador · Baby Shower Lia</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261220-15">
 </head>
 <body>
 <div id="loading-screen" class="login-screen"><p role="status">Cargando organizador…</p></div>
@@ -26,6 +26,9 @@
     <div class="card-heading"><div><h2>Gastos del evento</h2><p id="expenses-status" role="status">Control de pagos en MXN</p></div>
       <div class="button-row"><button id="refresh-expenses" type="button" class="outline-button">Actualizar</button><button id="new-expense" type="button" class="rose-button">＋ Nuevo gasto</button></div>
     </div>
+    <label class="field expense-category-filter">Filtrar por categoría
+      <select id="expense-category-filter"><option value="">Todas las categorías</option></select>
+    </label>
     <div id="expense-list" class="expense-list"></div>
   </div>
 </section>
@@ -69,6 +72,10 @@
  <form id="expense-form">
   <div class="card-heading"><div><h2 id="expense-dialog-title">Nuevo gasto</h2><p id="expense-dialog-context" hidden></p></div><button id="close-expense" type="button" class="icon-button" aria-label="Cerrar">×</button></div>
   <label class="field" id="expense-name-field">Concepto<input id="expense-name" maxlength="120"></label>
+  <div id="expense-category-fields">
+   <label class="field">Categoría<select id="expense-category"></select></label>
+   <label class="field" id="expense-custom-category-field" hidden>Nombre de la categoría<input id="expense-custom-category" maxlength="80"></label>
+  </div>
   <label class="field"><span id="expense-amount-label">Importe total (MXN)</span><input id="expense-amount" inputmode="decimal" type="number" min="0.01" max="10000000" step="0.01" required></label>
   <div id="expense-payment-fields" hidden>
    <label class="field">Fecha de pago (opcional)<input type="date" id="expense-date"></label>
@@ -79,6 +86,6 @@
   <div class="button-row modal-actions"><button id="cancel-expense" type="button" class="outline-button">Cancelar</button><button id="save-expense" type="submit" class="rose-button">Guardar gasto</button></div>
  </form>
 </dialog>
-<script type="module" src="./admin.js?v=20261220-14"></script>
+<script type="module" src="./admin.js?v=20261220-15"></script>
 </body>
 </html>
