@@ -472,3 +472,12 @@
 .guest-cell .guest-group-chip { width:fit-content; background:#f7ebe7; color:#71454d; border-radius:8px; padding:1px 6px; }
 .guest-group-summary { margin:8px 0 10px; overflow-wrap:anywhere; }
 #guest-group-filter { max-width:100%; }
+
+/* Acciones sobre varias invitaciones */
+.guest-bulk-actions { display:grid; gap:8px; padding:10px; margin:8px 0; border:1px solid #ecd2ce; border-radius:10px; background:#fff7f3; color:#694349; }
+.guest-bulk-buttons { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.guest-bulk-buttons select { max-width:100%; padding:8px; border:1px solid #ddc2be; border-radius:8px; color:#603842; background:#fff; }
+.guest-bulk-buttons button:disabled { opacity:.55; cursor:default; }
+.guest-bulk-delete { color:#912e42; }
+.guest-selection-cell { width:44px; text-align:center; }
+.guest-selection-cell input { width:18px; height:18px; margin:0; accent-color:#a6575e; cursor:pointer; vertical-align:middle; }

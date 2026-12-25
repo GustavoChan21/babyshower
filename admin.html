@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https: blob:; connect-src 'self' https://nidwabohuzimqggskkjz.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>Organizador · Baby Shower Lia</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261225-1">
+<title>Organizador · Baby Shower Lia</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261225-2">
 </head>
 <body>
 <div id="loading-screen" class="login-screen"><p role="status">Cargando organizador…</p></div>
@@ -14,8 +14,17 @@
 <section id="guests-view"><div class="metrics"><article><div class="metric-icon">✉</div><span>Invitaciones</span><strong id="m-guests">0</strong><small id="m-passes">0 pases asignados</small></article><article><div class="metric-icon green">✓</div><span>Asistentes confirmados</span><strong id="m-attending">0</strong><small id="m-yes">0 invitaciones confirmadas</small></article><article><div class="metric-icon amber">◷</div><span>Pendientes</span><strong id="m-pending">0</strong><small>Invitaciones sin respuesta</small></article><article><div class="metric-icon red">×</div><span>No asistirán</span><strong id="m-no">0</strong><small>Invitaciones rechazadas</small></article></div>
 <div class="admin-card"><div class="card-heading"><div><h2>Lista de invitados</h2><p id="guest-count">0 invitaciones</p></div><div class="button-row"><button class="outline-button" id="manage-guest-groups" type="button">Administrar grupos</button><button class="outline-button" id="export">Descargar CSV</button><button class="rose-button" id="new-guest">＋ Nuevo invitado</button></div></div>
 <div class="toolbar"><div class="search-box"><span aria-hidden="true">⌕</span><input id="guest-search" placeholder="Buscar nombre o teléfono" aria-label="Buscar invitados"></div><select id="status-filter" aria-label="Filtrar por estado"><option value="all">Todos los estados</option><option value="pending">Pendientes</option><option value="yes">Confirmados</option><option value="no">No asistirán</option></select><select id="guest-group-filter" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option><option value="unassigned">Sin grupo</option></select><button id="refresh-guests" class="icon-button" title="Actualizar lista" aria-label="Actualizar lista">↻</button></div>
+<div id="guest-bulk-actions" class="guest-bulk-actions" hidden>
+  <strong id="guest-selected-count" role="status">0 invitaciones seleccionadas</strong>
+  <div class="guest-bulk-buttons">
+    <select id="bulk-guest-group" aria-label="Grupo de destino"><option value="">Grupo de destino</option></select>
+    <button type="button" id="move-selected-guests" class="outline-button" disabled>Mover a grupo</button>
+    <button type="button" id="clear-selected-guests" class="outline-button">Limpiar selección</button>
+    <button type="button" id="delete-selected-guests" class="outline-button guest-bulk-delete">Eliminar invitados</button>
+  </div>
+</div>
 <p id="guest-group-summary" class="gift-setting-note guest-group-summary" hidden></p><div id="no-guests" class="empty-state"><div class="metric-icon">✉</div><h3 id="empty-title">Aún no hay invitados</h3><p id="empty-description">Agrega a tu primer invitado para generar su enlace único.</p></div>
-<div id="guests-table" class="table-wrap" hidden><table><thead><tr><th>Invitado</th><th>Pases</th><th>Estado</th><th>Asistentes</th><th>Invitación personal</th><th>Acciones</th></tr></thead><tbody id="guest-rows"></tbody></table></div></div></section>
+<div id="guests-table" class="table-wrap" hidden><table><thead><tr><th class="guest-selection-cell"><input type="checkbox" id="guest-select-all" aria-label="Seleccionar todas las invitaciones visibles"></th><th>Invitado</th><th>Pases</th><th>Estado</th><th>Asistentes</th><th>Invitación personal</th><th>Acciones</th></tr></thead><tbody id="guest-rows"></tbody></table></div></div></section>
 <section id="expenses-view" hidden aria-labelledby="page-title">
   <div class="metrics expenses-metrics">
     <article><span>Total en gastos</span><strong id="expenses-total">—</strong></article>
@@ -100,6 +109,6 @@
   <p role="status" class="gift-setting-note" id="guest-groups-status"></p>
   <ul class="guest-groups-list" id="guest-groups-list"></ul>
 </dialog>
-<script type="module" src="./admin.js?v=20261225-1"></script>
+<script type="module" src="./admin.js?v=20261225-2"></script>
 </body>
 </html>

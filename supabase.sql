@@ -229,6 +229,37 @@ alter table public.lia_guests add column if not exists group_id uuid
   references public.lia_guest_groups(id) on delete set null;
 create index if not exists lia_guests_group_idx on public.lia_guests(group_id);
 
+-- Operaciones de selección múltiple dentro del panel autorizado.
+create or replace function public.lia_move_guests(p_ids uuid[], p_group_id uuid)
+returns integer language plpgsql security invoker set search_path = '' as $$
+declare changed integer;
+begin
+  if not lia_private.is_admin() then
+    raise exception 'Acceso de administrador requerido.' using errcode='42501';
+  end if;
+  update public.lia_guests set group_id=p_group_id
+  where id=any(p_ids);
+  get diagnostics changed = row_count;
+  return changed;
+end;
+$$;
+
+create or replace function public.lia_delete_guests(p_ids uuid[])
+returns integer language plpgsql security invoker set search_path = '' as $$
+declare changed integer;
+begin
+  if not lia_private.is_admin() then
+    raise exception 'Acceso de administrador requerido.' using errcode='42501';
+  end if;
+  delete from public.lia_guests where id=any(p_ids);
+  get diagnostics changed = row_count;
+  return changed;
+end;
+$$;
+
+revoke all on function public.lia_move_guests(uuid[],uuid), public.lia_delete_guests(uuid[]) from public, anon, authenticated;
+grant execute on function public.lia_move_guests(uuid[],uuid), public.lia_delete_guests(uuid[]) to authenticated;
+
 -- Autorizar administrador (crear primero el usuario desde Authentication > Users).
 -- Cambiar el UUID del ejemplo por el UUID auténtico, y ejecutar sólo esa línea:
 -- INSERT INTO lia_private.admins(user_id) VALUES ('00000000-0000-0000-0000-000000000000') ON CONFLICT DO NOTHING;

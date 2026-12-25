@@ -12,7 +12,7 @@ async function accessToken(){const s=state.session;if(!s)throw Error('Inicia ses
 async function api(path,options={}){return request(path,{...options,token:await accessToken()})}
 async function authorize(){if(!await rpc('lia_is_admin',{},await accessToken()))throw Error('Esta cuenta no está autorizada para organizar el evento.')}
 function openLogin(message=''){if(groupDialog.open)groupDialog.close();show('loading-screen',false);show('organizer',false);show('guest-modal',false);show('login-screen',true);txt('login-notice',message);show('login-notice',!!message)}
-async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];state.groups=[];guestListLoad++;$('guest-group-filter').value='';expenses=[];latestExpenseLoad++;if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
+async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];state.groups=[];resetGuestSelection();visibleGuestIds=[];updateBulkGuestControls();guestListLoad++;$('guest-group-filter').value='';expenses=[];latestExpenseLoad++;if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
 async function openOrganizer(){await authorize();await Promise.all([loadGuests(),loadSettings()]);show('loading-screen',false);show('login-screen',false);show('organizer',true);renderGuests()}
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-button').disabled=true;txt('login-button','Ingresando…');show('login-notice',false);try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('login-email').value.trim(),password:$('login-password').value}});sessionStore(sessionFrom(data));$('login-password').value='';await openOrganizer()}catch(e){sessionStore(null);openLogin(e.message==='Email not confirmed'?'Confirma tu correo de Supabase y vuelve a entrar.':e.message)}finally{$('login-button').disabled=false;txt('login-button','Entrar al panel')}});
 $('logout').addEventListener('click',signOut);
@@ -55,17 +55,25 @@ function renderGuests(){const all=state.guests;const yes=all.filter(g=>g.status=
  const items=all.filter(g=>(filter==='all'||g.status===filter)
   && (!group||(group==='unassigned'?!g.group_id:g.group_id===group))
   && (g.name.toLowerCase().includes(query)||g.phone.includes(query)));
+ visibleGuestIds = items.map(guest=>guest.id);
+ const visibleSet = new Set(visibleGuestIds);
+ for (const id of selectedGuests) if (!visibleSet.has(id)) selectedGuests.delete(id);
  show('guest-group-summary',Boolean(group));
  if(group) {
   const passes=items.reduce((n,g)=>n+g.passes,0);
   const attending=items.reduce((n,g)=>n+(g.status==='yes'?g.attendees:0),0);
   txt('guest-group-summary',groupLabel(group)+' · '+items.length+' invitaciones · '+passes+' pases · '+attending+' personas confirmadas');
  }txt('guest-count',items.length+' de '+all.length+' invitaciones');show('guests-table',!!items.length);show('no-guests',!items.length);txt('empty-title',all.length?'Sin resultados':'Aún no hay invitados');txt('empty-description',all.length?'Prueba con otro filtro.':'Agrega a tu primer invitado para generar su enlace único.');const tbody=$('guest-rows');tbody.replaceChildren();
- for(const g of items){const row=el('tr');const guestCell=el('div','guest-cell');const identity=el('div');identity.append(el('strong','',g.name),el('small','',g.phone||'Sin teléfono'),el('small','guest-group-chip',groupLabel(g.group_id)));if(g.gift_visible===false)identity.append(el('small','guest-gift-hidden','Regalo oculto en este enlace'));if(g.message){const m=el('small','',g.message.slice(0,42)+(g.message.length>42?'…':''));m.title=g.message;identity.append(m)}guestCell.append(el('span','avatar',g.name.slice(0,1).toUpperCase()),identity);const name=el('td');name.append(guestCell);row.append(name,el('td','',g.passes));const status=el('td');status.append(el('span','status-badge '+g.status,labels[g.status]));row.append(status,el('td','',g.attendees));const links=el('td'),la=el('div','row-actions');
+ for(const g of items){const row=el('tr');const guestCell=el('div','guest-cell');const identity=el('div');identity.append(el('strong','',g.name),el('small','',g.phone||'Sin teléfono'),el('small','guest-group-chip',groupLabel(g.group_id)));if(g.gift_visible===false)identity.append(el('small','guest-gift-hidden','Regalo oculto en este enlace'));if(g.message){const m=el('small','',g.message.slice(0,42)+(g.message.length>42?'…':''));m.title=g.message;identity.append(m)}guestCell.append(el('span','avatar',g.name.slice(0,1).toUpperCase()),identity);const name=el('td');name.append(guestCell);row.append(guestSelectionCell(g),name,el('td','',g.passes));const status=el('td');status.append(el('span','status-badge '+g.status,labels[g.status]));row.append(status,el('td','',g.attendees));const links=el('td'),la=el('div','row-actions');
  la.append(makeButton('Copiar enlace','Copiar',()=>copy(inviteLink(g))),makeButton('Compartir por WhatsApp','WhatsApp',()=>{const phone=g.phone.replace(/\D/g,'');const message='¡Hola, '+g.name+'! 💗 Te invitamos al Baby Shower de '+state.event.baby+'. Confirma tu asistencia aquí: '+inviteLink(g);window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer')}));const view=el('a','icon-button','Abrir');view.href=inviteLink(g);view.target='_blank';view.rel='noopener noreferrer';view.title='Abrir invitación';la.append(view);links.append(la);row.append(links);
  const actions=el('td'),ra=el('div','row-actions');ra.append(makeButton('Editar invitado','Editar',()=>editGuest(g)),makeButton('Regenerar enlace','Renovar',()=>{if(confirm('¿Invalidar el enlace anterior y generar otro?'))mutateGuest(g,'regenerate')}),makeButton('Eliminar invitado','Eliminar',()=>{if(confirm('¿Eliminar a '+g.name+' y desactivar su enlace?'))mutateGuest(g,'delete')}));actions.append(ra);row.append(actions);tbody.append(row)}
+ updateBulkGuestControls();
 }
-$('guest-search').addEventListener('input',renderGuests);$('status-filter').addEventListener('change',renderGuests);$('refresh-guests').addEventListener('click',()=>loadGuests().catch(e=>notice(e.message,true)));
+function renderFilteredGuests() {
+ resetGuestSelection();
+ renderGuests();
+}
+$('guest-search').addEventListener('input',renderFilteredGuests);$('status-filter').addEventListener('change',renderFilteredGuests);$('refresh-guests').addEventListener('click',()=>loadGuests().catch(e=>notice(e.message,true)));
 function editGuest(g=null){state.editing=g;
  const groups=$('edit-guest-group');
  groups.replaceChildren(new Option('Sin grupo',''),...state.groups.map(group=>new Option(group.name,group.id)));
@@ -418,6 +426,12 @@ function renderGroupControls() {
     ...state.groups.map(group=>new Option(group.name,group.id)));
   filter.value = [...filter.options].some(option=>option.value===active) ? active : '';
 
+  const destination = $('bulk-guest-group');
+  const previous = destination.value;
+  destination.replaceChildren(new Option('Grupo de destino',''),new Option('Sin grupo','unassigned'),
+    ...state.groups.map(group=>new Option(group.name,group.id)));
+  destination.value = [...destination.options].some(option=>option.value===previous) ? previous : '';
+
   const list = $('guest-groups-list');
   list.replaceChildren();
   if (!state.groups.length) list.append(el('p','gift-setting-note','Todavía no hay grupos.'));
@@ -463,7 +477,7 @@ $('manage-guest-groups').addEventListener('click',()=>{
 });
 $('close-guest-groups').addEventListener('click',()=>groupDialog.close());
 $('cancel-group-edit').addEventListener('click',()=>{resetGroupEditor();$('guest-group-name').focus()});
-$('guest-group-filter').addEventListener('change',renderGuests);
+$('guest-group-filter').addEventListener('change',renderFilteredGuests);
 $('guest-groups-form').addEventListener('submit',async event=>{
   event.preventDefault();
   if(state.busy)return;
@@ -485,5 +499,85 @@ $('guest-groups-form').addEventListener('submit',async event=>{
     save.disabled=false;
   }
 });
+
+const selectedGuests = new Set();
+let visibleGuestIds = [];
+let bulkGuestBusy = false;
+
+function updateBulkGuestControls() {
+ const count = selectedGuests.size;
+ const all = $('guest-select-all');
+ all.checked = visibleGuestIds.length > 0 && visibleGuestIds.length === count;
+ all.indeterminate = count > 0 && !all.checked;
+ all.disabled = !visibleGuestIds.length || bulkGuestBusy;
+ for (const box of $('guest-rows').querySelectorAll('[data-select-guest]')) {
+  box.checked = selectedGuests.has(box.value);
+  box.disabled = bulkGuestBusy;
+ }
+ show('guest-bulk-actions',count > 0);
+ txt('guest-selected-count',count + (count===1?' invitación seleccionada':' invitaciones seleccionadas'));
+ $('move-selected-guests').disabled = !count || !$('bulk-guest-group').value || bulkGuestBusy;
+ for (const id of ['bulk-guest-group','clear-selected-guests','delete-selected-guests']) $(id).disabled=bulkGuestBusy;
+}
+
+function guestSelectionCell(guest) {
+ const cell = el('td','guest-selection-cell');
+ const box = el('input');
+ box.type = 'checkbox';
+ box.value = guest.id;
+ box.dataset.selectGuest = '';
+ box.setAttribute('aria-label','Seleccionar '+guest.name);
+ box.addEventListener('change',()=>{
+  if (box.checked) selectedGuests.add(guest.id);
+  else selectedGuests.delete(guest.id);
+  updateBulkGuestControls();
+ });
+ cell.append(box);
+ return cell;
+}
+
+function resetGuestSelection() {
+ selectedGuests.clear();
+ $('bulk-guest-group').value = '';
+}
+
+async function runGuestSelection(action) {
+ if (state.busy || bulkGuestBusy || !selectedGuests.size) return;
+ const ids = [...selectedGuests];
+ const destination = $('bulk-guest-group').value;
+ const deleting = action === 'delete';
+ if (deleting && !confirm('¿Eliminar '+ids.length+' '+(ids.length===1?'invitación seleccionada':'invitaciones seleccionadas')+'? Sus enlaces dejarán de funcionar.')) return;
+ if (!deleting && !destination) return;
+
+ state.busy = bulkGuestBusy = true;
+ updateBulkGuestControls();
+ try {
+  const count = await rpc(deleting?'lia_delete_guests':'lia_move_guests',
+    deleting?{p_ids:ids}:{p_ids:ids,p_group_id:destination==='unassigned'?null:destination}, await accessToken());
+  resetGuestSelection();
+  try {
+   await loadGuests();
+  } catch {
+   notice('El cambio se guardó. Pulsa Actualizar lista para ver el resultado.',true);
+   return;
+  }
+  if (count===0) notice('La selección ya no estaba disponible.',true);
+  else notice(count+(count===1?' invitación ':' invitaciones ')+(deleting?(count===1?'eliminada.':'eliminadas.'):(count===1?'movida.':'movidas.')));
+ } catch (error) {
+  notice(error.message,true);
+ } finally {
+  state.busy = bulkGuestBusy = false;
+  updateBulkGuestControls();
+ }
+}
+$('guest-select-all').addEventListener('change',event=>{
+ selectedGuests.clear();
+ if (event.target.checked) for (const id of visibleGuestIds) selectedGuests.add(id);
+ updateBulkGuestControls();
+});
+$('bulk-guest-group').addEventListener('change',updateBulkGuestControls);
+$('clear-selected-guests').addEventListener('click',()=>{resetGuestSelection();updateBulkGuestControls()});
+$('move-selected-guests').addEventListener('click',()=>runGuestSelection('move'));
+$('delete-selected-guests').addEventListener('click',()=>runGuestSelection('delete'));
 
 start();
