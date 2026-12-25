@@ -211,6 +211,24 @@ alter table public.lia_expenses
   check (char_length(btrim(category)) between 1 and 80);
 grant insert(category), update(category) on public.lia_expenses to authenticated;
 
+-- Grupos privados para organizar las invitaciones del evento.
+create table if not exists public.lia_guest_groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 80)
+);
+create unique index if not exists lia_guest_groups_name_uidx on public.lia_guest_groups(lower(name));
+alter table public.lia_guest_groups enable row level security;
+revoke all on public.lia_guest_groups from public, anon, authenticated;
+grant select, delete on public.lia_guest_groups to authenticated;
+grant insert(name), update(name) on public.lia_guest_groups to authenticated;
+drop policy if exists lia_guest_groups_admin_all on public.lia_guest_groups;
+create policy lia_guest_groups_admin_all on public.lia_guest_groups for all to authenticated
+  using ((select lia_private.is_admin())) with check ((select lia_private.is_admin()));
+
+alter table public.lia_guests add column if not exists group_id uuid
+  references public.lia_guest_groups(id) on delete set null;
+create index if not exists lia_guests_group_idx on public.lia_guests(group_id);
+
 -- Autorizar administrador (crear primero el usuario desde Authentication > Users).
 -- Cambiar el UUID del ejemplo por el UUID auténtico, y ejecutar sólo esa línea:
 -- INSERT INTO lia_private.admins(user_id) VALUES ('00000000-0000-0000-0000-000000000000') ON CONFLICT DO NOTHING;

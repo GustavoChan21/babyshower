@@ -461,3 +461,14 @@
 .expense-group-cards { display:grid; gap:8px; }
 .expense-card-heading h4 { margin:0; color:#663a43; font-size:1rem; overflow-wrap:anywhere; }
 @media (max-width:620px) { .expense-group-header { grid-template-columns:1fr; } }
+
+/* Grupos privados de invitaciones */
+.guest-groups-dialog { margin:auto; border:1px solid #eddbd6; }
+.guest-groups-dialog::backdrop { background:#3c282780; }
+.guest-groups-list { display:grid; gap:7px; list-style:none; padding:0; margin:14px 0 0; }
+.guest-group-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid #ead8d3; border-radius:8px; background:#fff9f5; }
+.guest-group-label { min-width:0; overflow-wrap:anywhere; color:#613c43; }
+.guest-group-label small { display:block; color:#72534d; }
+.guest-cell .guest-group-chip { width:fit-content; background:#f7ebe7; color:#71454d; border-radius:8px; padding:1px 6px; }
+.guest-group-summary { margin:8px 0 10px; overflow-wrap:anywhere; }
+#guest-group-filter { max-width:100%; }

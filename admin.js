@@ -1,7 +1,7 @@
 import {$,SUPABASE_URL,MEDIA_BUCKET,request,rpc,DEFAULT_EVENT,DEFAULT_GIFT_MESSAGE,INVITATION_SECTIONS,invitationSectionOrder,DESIGNS,dateLabel,timeLabel,httpsUrl,mediaUrl,MUSIC_TRACKS,isMusicTrack,randomToken,inviteURL,el,coverArt} from './config.js?v=20261220-13';
 const SESSION_KEY='lia-session:'+new URL('./',import.meta.url).pathname;
 const base=new URL('./',import.meta.url).href;
-const state={session:null,guests:[],event:{...DEFAULT_EVENT},editing:null,busy:false,uploading:false};
+const state={session:null,guests:[],groups:[],event:{...DEFAULT_EVENT},editing:null,busy:false,uploading:false};
 let refreshTask=null,tab='guests',settingsLoaded=false,toastTimer=null;
 const txt=(id,value)=>$(id).textContent=String(value??'');
 const show=(id,yes)=>$(id).hidden=!yes;
@@ -11,8 +11,8 @@ function sessionFrom(data){return {access_token:data.access_token,refresh_token:
 async function accessToken(){const s=state.session;if(!s)throw Error('Inicia sesión.');if(s.expires_at>Date.now()/1000+60)return s.access_token;if(!refreshTask){refreshTask=request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}}).then(data=>{sessionStore(sessionFrom(data));return state.session.access_token}).catch(()=>{sessionStore(null);openLogin('La sesión expiró. Inicia sesión de nuevo.');throw Error('La sesión expiró.')}).finally(()=>refreshTask=null)}return refreshTask}
 async function api(path,options={}){return request(path,{...options,token:await accessToken()})}
 async function authorize(){if(!await rpc('lia_is_admin',{},await accessToken()))throw Error('Esta cuenta no está autorizada para organizar el evento.')}
-function openLogin(message=''){show('loading-screen',false);show('organizer',false);show('guest-modal',false);show('login-screen',true);txt('login-notice',message);show('login-notice',!!message)}
-async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];expenses=[];latestExpenseLoad++;if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
+function openLogin(message=''){if(groupDialog.open)groupDialog.close();show('loading-screen',false);show('organizer',false);show('guest-modal',false);show('login-screen',true);txt('login-notice',message);show('login-notice',!!message)}
+async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];state.groups=[];guestListLoad++;$('guest-group-filter').value='';expenses=[];latestExpenseLoad++;if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
 async function openOrganizer(){await authorize();await Promise.all([loadGuests(),loadSettings()]);show('loading-screen',false);show('login-screen',false);show('organizer',true);renderGuests()}
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-button').disabled=true;txt('login-button','Ingresando…');show('login-notice',false);try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('login-email').value.trim(),password:$('login-password').value}});sessionStore(sessionFrom(data));$('login-password').value='';await openOrganizer()}catch(e){sessionStore(null);openLogin(e.message==='Email not confirmed'?'Confirma tu correo de Supabase y vuelve a entrar.':e.message)}finally{$('login-button').disabled=false;txt('login-button','Entrar al panel')}});
 $('logout').addEventListener('click',signOut);
@@ -33,25 +33,50 @@ function selectTab(name){
  if (name==='expenses') loadExpenses();
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
-async function loadGuests(){state.guests=await api('/rest/v1/lia_guests?select=*&order=created_at.desc')||[];renderGuests()}
+async function loadGuests() {
+ const load=++guestListLoad;
+ const [guests,groups]=await Promise.all([
+  api('/rest/v1/lia_guests?select=*&order=created_at.desc'),
+  api('/rest/v1/lia_guest_groups?select=id,name&order=name.asc')
+ ]);
+ if(load!==guestListLoad || !state.session)return;
+ state.guests=guests||[];
+ state.groups=groups||[];
+ renderGroupControls();
+ renderGuests();
+}
 async function loadSettings(){const rows=await api('/rest/v1/lia_event?select=*&id=eq.1');if(!rows?.length)throw Error('No se encontró la configuración del evento. Vuelve a ejecutar supabase.sql.');state.event={...DEFAULT_EVENT,...rows[0]};settingsLoaded=true;renderSettings();txt('side-date',dateLabel(state.event.event_date));txt('admin-kicker','BABY SHOWER · '+state.event.baby.toUpperCase())}
 const labels={pending:'Pendiente',yes:'Confirmado',no:'No asistirá'};
 const makeButton=(title,label,action)=>{const b=el('button','icon-button',label);b.type='button';b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',action);return b};
 function inviteLink(g){return inviteURL(g.token,base)}
 async function copy(value){try{await navigator.clipboard.writeText(value);notice('Enlace copiado al portapapeles.')}catch{window.prompt('Copia este enlace:',value)}}
 function renderGuests(){const all=state.guests;const yes=all.filter(g=>g.status==='yes');txt('m-guests',all.length);txt('m-passes',all.reduce((s,g)=>s+g.passes,0)+' pases asignados');txt('m-attending',yes.reduce((s,g)=>s+g.attendees,0));txt('m-yes',yes.length+' invitaciones confirmadas');txt('m-pending',all.filter(g=>g.status==='pending').length);txt('m-no',all.filter(g=>g.status==='no').length);
- const query=$('guest-search').value.trim().toLowerCase(),filter=$('status-filter').value;const items=all.filter(g=>(filter==='all'||g.status===filter)&&(g.name.toLowerCase().includes(query)||g.phone.includes(query)));txt('guest-count',items.length+' de '+all.length+' invitaciones');show('guests-table',!!items.length);show('no-guests',!items.length);txt('empty-title',all.length?'Sin resultados':'Aún no hay invitados');txt('empty-description',all.length?'Prueba con otro filtro.':'Agrega a tu primer invitado para generar su enlace único.');const tbody=$('guest-rows');tbody.replaceChildren();
- for(const g of items){const row=el('tr');const guestCell=el('div','guest-cell');const identity=el('div');identity.append(el('strong','',g.name),el('small','',g.phone||'Sin teléfono'));if(g.gift_visible===false)identity.append(el('small','guest-gift-hidden','Regalo oculto en este enlace'));if(g.message){const m=el('small','',g.message.slice(0,42)+(g.message.length>42?'…':''));m.title=g.message;identity.append(m)}guestCell.append(el('span','avatar',g.name.slice(0,1).toUpperCase()),identity);const name=el('td');name.append(guestCell);row.append(name,el('td','',g.passes));const status=el('td');status.append(el('span','status-badge '+g.status,labels[g.status]));row.append(status,el('td','',g.attendees));const links=el('td'),la=el('div','row-actions');
+ const query=$('guest-search').value.trim().toLowerCase(),filter=$('status-filter').value;const group=$('guest-group-filter').value;
+ const items=all.filter(g=>(filter==='all'||g.status===filter)
+  && (!group||(group==='unassigned'?!g.group_id:g.group_id===group))
+  && (g.name.toLowerCase().includes(query)||g.phone.includes(query)));
+ show('guest-group-summary',Boolean(group));
+ if(group) {
+  const passes=items.reduce((n,g)=>n+g.passes,0);
+  const attending=items.reduce((n,g)=>n+(g.status==='yes'?g.attendees:0),0);
+  txt('guest-group-summary',groupLabel(group)+' · '+items.length+' invitaciones · '+passes+' pases · '+attending+' personas confirmadas');
+ }txt('guest-count',items.length+' de '+all.length+' invitaciones');show('guests-table',!!items.length);show('no-guests',!items.length);txt('empty-title',all.length?'Sin resultados':'Aún no hay invitados');txt('empty-description',all.length?'Prueba con otro filtro.':'Agrega a tu primer invitado para generar su enlace único.');const tbody=$('guest-rows');tbody.replaceChildren();
+ for(const g of items){const row=el('tr');const guestCell=el('div','guest-cell');const identity=el('div');identity.append(el('strong','',g.name),el('small','',g.phone||'Sin teléfono'),el('small','guest-group-chip',groupLabel(g.group_id)));if(g.gift_visible===false)identity.append(el('small','guest-gift-hidden','Regalo oculto en este enlace'));if(g.message){const m=el('small','',g.message.slice(0,42)+(g.message.length>42?'…':''));m.title=g.message;identity.append(m)}guestCell.append(el('span','avatar',g.name.slice(0,1).toUpperCase()),identity);const name=el('td');name.append(guestCell);row.append(name,el('td','',g.passes));const status=el('td');status.append(el('span','status-badge '+g.status,labels[g.status]));row.append(status,el('td','',g.attendees));const links=el('td'),la=el('div','row-actions');
  la.append(makeButton('Copiar enlace','Copiar',()=>copy(inviteLink(g))),makeButton('Compartir por WhatsApp','WhatsApp',()=>{const phone=g.phone.replace(/\D/g,'');const message='¡Hola, '+g.name+'! 💗 Te invitamos al Baby Shower de '+state.event.baby+'. Confirma tu asistencia aquí: '+inviteLink(g);window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer')}));const view=el('a','icon-button','Abrir');view.href=inviteLink(g);view.target='_blank';view.rel='noopener noreferrer';view.title='Abrir invitación';la.append(view);links.append(la);row.append(links);
  const actions=el('td'),ra=el('div','row-actions');ra.append(makeButton('Editar invitado','Editar',()=>editGuest(g)),makeButton('Regenerar enlace','Renovar',()=>{if(confirm('¿Invalidar el enlace anterior y generar otro?'))mutateGuest(g,'regenerate')}),makeButton('Eliminar invitado','Eliminar',()=>{if(confirm('¿Eliminar a '+g.name+' y desactivar su enlace?'))mutateGuest(g,'delete')}));actions.append(ra);row.append(actions);tbody.append(row)}
 }
 $('guest-search').addEventListener('input',renderGuests);$('status-filter').addEventListener('change',renderGuests);$('refresh-guests').addEventListener('click',()=>loadGuests().catch(e=>notice(e.message,true)));
-function editGuest(g=null){state.editing=g;$('edit-name').value=g?.name||'';$('edit-gift-visible').checked=g?.gift_visible!==false;$('edit-phone').value=g?.phone||'';$('edit-passes').value=g?.passes||1;$('edit-status').value=g?.status||'pending';$('edit-attendees').max=g?.passes||1;$('edit-attendees').value=g?.attendees||g?.passes||1;$('edit-message').value=g?.message||'';show('edit-status-field',!!g);show('edit-message-field',!!g?.message);show('edit-attendees-field',g?.status==='yes');$('edit-attendees').disabled=g?.status!=='yes';txt('modal-title',g?'Editar invitado':'Nuevo invitado');txt('save-guest',g?'Guardar cambios':'Generar invitación');show('guest-modal',true);$('edit-name').focus()}
+function editGuest(g=null){state.editing=g;
+ const groups=$('edit-guest-group');
+ groups.replaceChildren(new Option('Sin grupo',''),...state.groups.map(group=>new Option(group.name,group.id)));
+ const groupId=g ? g.group_id : $('guest-group-filter').value;
+ groups.value=state.groups.some(group=>group.id===groupId) ? groupId : '';
+ $('edit-name').value=g?.name||'';$('edit-gift-visible').checked=g?.gift_visible!==false;$('edit-phone').value=g?.phone||'';$('edit-passes').value=g?.passes||1;$('edit-status').value=g?.status||'pending';$('edit-attendees').max=g?.passes||1;$('edit-attendees').value=g?.attendees||g?.passes||1;$('edit-message').value=g?.message||'';show('edit-status-field',!!g);show('edit-message-field',!!g?.message);show('edit-attendees-field',g?.status==='yes');$('edit-attendees').disabled=g?.status!=='yes';txt('modal-title',g?'Editar invitado':'Nuevo invitado');txt('save-guest',g?'Guardar cambios':'Generar invitación');show('guest-modal',true);$('edit-name').focus()}
 function closeModal(){show('guest-modal',false);state.editing=null}
 $('new-guest').addEventListener('click',()=>editGuest());$('close-modal').addEventListener('click',closeModal);$('cancel-modal').addEventListener('click',closeModal);$('guest-modal').addEventListener('click',e=>{if(e.target===$('guest-modal'))closeModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('guest-modal').hidden)closeModal()});$('edit-status').addEventListener('change',()=>{const yes=$('edit-status').value==='yes';show('edit-attendees-field',yes);$('edit-attendees').disabled=!yes});$('edit-passes').addEventListener('change',()=>{$('edit-attendees').max=$('edit-passes').value;$('edit-attendees').value=String(Math.min(Number($('edit-attendees').value)||1,Number($('edit-passes').value)||1))});
-$('guest-form').addEventListener('submit',async e=>{e.preventDefault();if(state.busy)return;const name=$('edit-name').value.trim(),passes=Number($('edit-passes').value),status=state.editing?$('edit-status').value:'pending',attendees=status==='yes'?Number($('edit-attendees').value):0;if(!name||!Number.isInteger(passes)||passes<1||passes>100||status==='yes'&&(!Number.isInteger(attendees)||attendees<1||attendees>passes)){notice('Revisa el nombre y los pases.',true);return}state.busy=true;$('save-guest').disabled=true;try{const body={name,gift_visible:$('edit-gift-visible').checked,phone:$('edit-phone').value.trim(),passes,status,attendees,answered_at:status==='pending'?null:state.editing?.status===status&&state.editing?.answered_at?state.editing.answered_at:new Date().toISOString()};if(state.editing)await api('/rest/v1/lia_guests?id=eq.'+state.editing.id,{method:'PATCH',body,headers:{Prefer:'return=representation'}});else await api('/rest/v1/lia_guests',{method:'POST',body,headers:{Prefer:'return=representation'}});closeModal();await loadGuests();notice('Invitación guardada.')}catch(e){notice(e.message,true)}finally{state.busy=false;$('save-guest').disabled=false}});
+$('guest-form').addEventListener('submit',async e=>{e.preventDefault();if(state.busy)return;const name=$('edit-name').value.trim(),passes=Number($('edit-passes').value),status=state.editing?$('edit-status').value:'pending',attendees=status==='yes'?Number($('edit-attendees').value):0;if(!name||!Number.isInteger(passes)||passes<1||passes>100||status==='yes'&&(!Number.isInteger(attendees)||attendees<1||attendees>passes)){notice('Revisa el nombre y los pases.',true);return}state.busy=true;$('save-guest').disabled=true;try{const body={name,group_id:$('edit-guest-group').value||null,gift_visible:$('edit-gift-visible').checked,phone:$('edit-phone').value.trim(),passes,status,attendees,answered_at:status==='pending'?null:state.editing?.status===status&&state.editing?.answered_at?state.editing.answered_at:new Date().toISOString()};if(state.editing)await api('/rest/v1/lia_guests?id=eq.'+state.editing.id,{method:'PATCH',body,headers:{Prefer:'return=representation'}});else await api('/rest/v1/lia_guests',{method:'POST',body,headers:{Prefer:'return=representation'}});closeModal();await loadGuests();notice('Invitación guardada.')}catch(e){notice(e.message,true)}finally{state.busy=false;$('save-guest').disabled=false}});
 async function mutateGuest(g,action){if(state.busy)return;state.busy=true;try{if(action==='delete')await api('/rest/v1/lia_guests?id=eq.'+g.id,{method:'DELETE',headers:{Prefer:'return=representation'}});else await api('/rest/v1/lia_guests?id=eq.'+g.id,{method:'PATCH',body:{token:randomToken()},headers:{Prefer:'return=representation'}});await loadGuests();notice(action==='delete'?'Invitación eliminada.':'Nuevo enlace generado; el anterior ya no es válido.')}catch(e){notice(e.message,true)}finally{state.busy=false}}
-$('export').addEventListener('click',()=>{const cell=value=>{let s=String(value??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};const rows=[['Invitado','Teléfono','Pases','Estado','Asistentes','Mensaje','Confirmación','Enlace'],...state.guests.map(g=>[g.name,g.phone,g.passes,labels[g.status],g.attendees,g.message,g.answered_at,inviteLink(g)])];const a=el('a'),url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='invitados-lia.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+$('export').addEventListener('click',()=>{const cell=value=>{let s=String(value??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};const rows=[['Invitado','Grupo','Teléfono','Pases','Estado','Asistentes','Mensaje','Confirmación','Enlace'],...state.guests.map(g=>[g.name,groupLabel(g.group_id),g.phone,g.passes,labels[g.status],g.attendees,g.message,g.answered_at,inviteLink(g)])];const a=el('a'),url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='invitados-lia.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
 function renderDesignOptions(){const container=$('design-options');container.replaceChildren();for(const d of DESIGNS){const div=el('div','design-option'+(state.event.hero_design===d.id?' chosen':''));const label=el('label');const thumb=el('div','design-thumbnail thumb-'+d.id);const art=coverArt(d.id);thumb.innerHTML='<div class="thumbnail-canopy"></div><div class="thumbnail-title"><span>Baby Shower</span><strong>Lia Sheccid</strong></div><div class="mini-art">'+art.top+art.stage+'</div>';const title=el('div','design-choice-title');const radio=el('input');radio.type='radio';radio.name='hero-design';radio.value=d.id;radio.checked=state.event.hero_design===d.id;radio.addEventListener('change',()=>{state.event.hero_design=d.id;container.querySelectorAll('.design-option').forEach(n=>n.classList.toggle('chosen',n.contains(radio)))});title.append(radio,el('strong','',d.title));label.append(thumb,title,el('p','',d.description));const view=el('a','design-preview-link','Ver versión');view.href=new URL('?diseno='+d.id,base).href;view.target='_blank';view.rel='noopener noreferrer';div.append(label,view);container.append(div)}}
 function renderGiftSettings() {
  const v = state.event;
@@ -369,6 +394,95 @@ $('expense-form').addEventListener('submit',async event=>{
   } finally {
     savingExpense=false;
     $('save-expense').disabled=false;
+  }
+});
+
+const groupDialog = $('guest-groups-dialog');
+let guestListLoad = 0;
+
+function groupLabel(id) {
+  return state.groups.find(group => group.id === id)?.name || 'Sin grupo';
+}
+
+function resetGroupEditor(name = '') {
+  $('guest-group-edit-id').value = '';
+  $('guest-group-name').value = name;
+  txt('save-guest-group','Crear grupo');
+  show('cancel-group-edit',false);
+}
+
+function renderGroupControls() {
+  const filter = $('guest-group-filter');
+  const active = filter.value;
+  filter.replaceChildren(new Option('Todos los grupos',''),new Option('Sin grupo','unassigned'),
+    ...state.groups.map(group=>new Option(group.name,group.id)));
+  filter.value = [...filter.options].some(option=>option.value===active) ? active : '';
+
+  const list = $('guest-groups-list');
+  list.replaceChildren();
+  if (!state.groups.length) list.append(el('p','gift-setting-note','Todavía no hay grupos.'));
+  for (const group of state.groups) {
+    const row = el('li','guest-group-row');
+    const guests = state.guests.filter(guest=>guest.group_id===group.id);
+    const label = el('div','guest-group-label');
+    label.append(el('strong','',group.name),el('small','',guests.length + (guests.length===1?' invitación':' invitaciones')));
+    const actions = el('div','row-actions');
+    actions.append(makeButton('Renombrar grupo '+group.name,'Renombrar',()=>{
+      $('guest-group-edit-id').value=group.id;
+      $('guest-group-name').value=group.name;
+      txt('save-guest-group','Guardar nombre');
+      show('cancel-group-edit',true);
+      $('guest-group-name').focus();
+    }),makeButton('Eliminar grupo '+group.name,'Eliminar',()=>deleteGuestGroup(group)));
+    row.append(label,actions);
+    list.append(row);
+  }
+}
+
+async function deleteGuestGroup(group) {
+  if (state.busy || !confirm('¿Eliminar el grupo «'+group.name+'»? Sus invitaciones pasarán a Sin grupo.')) return;
+  state.busy=true;
+  try {
+    await api('/rest/v1/lia_guest_groups?id=eq.'+encodeURIComponent(group.id),{method:'DELETE'});
+    resetGroupEditor();
+    await loadGuests();
+    txt('guest-groups-status','Grupo eliminado.');
+  } catch (error) {
+    txt('guest-groups-status',error.message);
+  } finally {
+    state.busy=false;
+  }
+}
+
+$('manage-guest-groups').addEventListener('click',()=>{
+  resetGroupEditor();
+  txt('guest-groups-status','');
+  renderGroupControls();
+  groupDialog.showModal();
+  $('guest-group-name').focus();
+});
+$('close-guest-groups').addEventListener('click',()=>groupDialog.close());
+$('cancel-group-edit').addEventListener('click',()=>{resetGroupEditor();$('guest-group-name').focus()});
+$('guest-group-filter').addEventListener('change',renderGuests);
+$('guest-groups-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(state.busy)return;
+  const name=$('guest-group-name').value.trim().replace(/\s+/g,' ');
+  if(!name){txt('guest-groups-status','Escribe un nombre para el grupo.');return}
+  const id=$('guest-group-edit-id').value;
+  state.busy=true;
+  const save=$('save-guest-group');
+  save.disabled=true;
+  try {
+    await api('/rest/v1/lia_guest_groups'+(id?'?id=eq.'+encodeURIComponent(id):''),{method:id?'PATCH':'POST',body:{name}});
+    resetGroupEditor();
+    await loadGuests();
+    txt('guest-groups-status',id?'Nombre actualizado.':'Grupo creado.');
+  } catch(error) {
+    txt('guest-groups-status',error.code==='23505'?'Ya existe un grupo con ese nombre.':error.message);
+  } finally {
+    state.busy=false;
+    save.disabled=false;
   }
 });
 
