@@ -70,3 +70,5 @@ Abre **Control de invitados → Administrar grupos** para crear o renombrar grup
 Marca casillas en la lista para mover a un grupo, dejar **Sin grupo** o eliminar varias invitaciones. La casilla del encabezado selecciona solo el listado visible; cambiar un filtro limpia la selección. **Limpiar selección** desmarca casillas. **Eliminar invitados** pide confirmación e invalida únicamente los enlaces eliminados.
 
 **Copiar enlace** prepara un texto para compartir con el formato `Invitación Nombre: enlace`. Desde **Nuevo invitado** o **Editar invitado**, puedes guardar una **Etiqueta interna** y buscarla en la lista. La etiqueta no forma parte del nombre público ni del texto copiado.
+
+En **Confirmaciones por grupo** se muestran las invitaciones y los pases asignados para cada estado. Las aceptadas también detallan los asistentes confirmados. **Total global** suma todos los grupos, incluido **Sin grupo**, independientemente de los filtros de la lista.

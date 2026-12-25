@@ -59,7 +59,9 @@ async function copyInvitation(guest) {
  }
 }
 const normalizeGuestSearch = value => String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es-MX');
-function renderGuests(){const all=state.guests;const yes=all.filter(g=>g.status==='yes');txt('m-guests',all.length);txt('m-passes',all.reduce((s,g)=>s+g.passes,0)+' pases asignados');txt('m-attending',yes.reduce((s,g)=>s+g.attendees,0));txt('m-yes',yes.length+' invitaciones confirmadas');txt('m-pending',all.filter(g=>g.status==='pending').length);txt('m-no',all.filter(g=>g.status==='no').length);
+function renderGuests(){
+ const all=state.guests;
+ renderGuestStatistics(all,state.groups);
  const query=normalizeGuestSearch($('guest-search').value.trim()),filter=$('status-filter').value;const group=$('guest-group-filter').value;
  const items=all.filter(g=>(filter==='all'||g.status===filter)
   && (!group||(group==='unassigned'?!g.group_id:g.group_id===group))
@@ -588,5 +590,76 @@ $('bulk-guest-group').addEventListener('change',updateBulkGuestControls);
 $('clear-selected-guests').addEventListener('click',()=>{resetGuestSelection();updateBulkGuestControls()});
 $('move-selected-guests').addEventListener('click',()=>runGuestSelection('move'));
 $('delete-selected-guests').addEventListener('click',()=>runGuestSelection('delete'));
+
+const responseStates = ['yes','pending','no'];
+const emptyResponseCounts = () => ({invitations:0,passes:0,attendees:0});
+const emptyGuestStats = () => Object.fromEntries(responseStates.map(key=>[key,emptyResponseCounts()]));
+const statNumber = new Intl.NumberFormat('es-MX');
+const totalResponseCounts = stats => responseStates.reduce((total,key)=>({
+ invitations:total.invitations+stats[key].invitations,
+ passes:total.passes+stats[key].passes,
+ attendees:total.attendees+stats[key].attendees
+}),emptyResponseCounts());
+
+function invitationStats(guests,groups) {
+ const rows = new Map(groups.map(group=>[group.id,{name:group.name,stats:emptyGuestStats()}]));
+ const unassigned = {name:'Sin grupo',stats:emptyGuestStats()};
+ for (const guest of guests) {
+  const row = rows.get(guest.group_id) || unassigned;
+  const status = guest.status==='yes'||guest.status==='no' ? guest.status : 'pending';
+  const bucket = row.stats[status];
+  bucket.invitations++;
+  bucket.passes+=Number(guest.passes)||0;
+  if (status==='yes') bucket.attendees+=Number(guest.attendees)||0;
+ }
+ const grouped = [...rows.values()];
+ if (!grouped.length || totalResponseCounts(unassigned.stats).invitations) grouped.push(unassigned);
+ const combined = emptyGuestStats();
+ for (const row of grouped) {
+  for (const key of responseStates) {
+   combined[key].invitations+=row.stats[key].invitations;
+   combined[key].passes+=row.stats[key].passes;
+   combined[key].attendees+=row.stats[key].attendees;
+  }
+ }
+ return {grouped,combined};
+}
+
+function responseCell(label,counts,key) {
+ const cell=el('td','guest-stat-cell guest-stat-'+key);
+ cell.setAttribute('role','cell');
+ const status=el('span','guest-stat-mobile-label',label);
+ status.setAttribute('aria-hidden','true');
+ cell.append(status,el('strong','',statNumber.format(counts.invitations)+(counts.invitations===1?' invitación':' invitaciones')),
+  el('small','',statNumber.format(counts.passes)+(counts.passes===1?' pase asignado':' pases asignados')));
+ if (key==='yes') cell.append(el('small','guest-stat-attendees',statNumber.format(counts.attendees)+(counts.attendees===1?' asistente confirmado':' asistentes confirmados')));
+ return cell;
+}
+
+function guestStatsRow(name,stats) {
+ const row=el('tr');
+ row.setAttribute('role','row');
+ const group=el('th','guest-stat-group',name);
+ group.scope='row';
+ group.setAttribute('role','rowheader');
+ row.append(group,responseCell('Aceptadas',stats.yes,'yes'),responseCell('Pendientes',stats.pending,'pending'),
+  responseCell('No asistirán',stats.no,'no'),responseCell('Total',totalResponseCounts(stats),'total'));
+ return row;
+}
+
+function renderGuestStatistics(guests,groups) {
+ const {grouped,combined}=invitationStats(guests,groups);
+ const totals=totalResponseCounts(combined);
+ txt('m-guests',statNumber.format(totals.invitations));
+ txt('m-passes',statNumber.format(totals.passes)+' pases asignados');
+ txt('m-attending',statNumber.format(combined.yes.attendees));
+ txt('m-yes',statNumber.format(combined.yes.invitations)+' invitaciones · '+statNumber.format(combined.yes.passes)+' pases asignados');
+ txt('m-pending',statNumber.format(combined.pending.invitations));
+ txt('m-pending-passes',statNumber.format(combined.pending.passes)+' pases asignados');
+ txt('m-no',statNumber.format(combined.no.invitations));
+ txt('m-no-passes',statNumber.format(combined.no.passes)+' pases asignados');
+ $('guest-stats-rows').replaceChildren(...grouped.map(row=>guestStatsRow(row.name,row.stats)));
+ $('guest-stats-total').replaceChildren(guestStatsRow('Total global',combined));
+}
 
 start();
