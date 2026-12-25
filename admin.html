@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https: blob:; connect-src 'self' https://nidwabohuzimqggskkjz.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>Organizador · Baby Shower Lia</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261225-2">
+<title>Organizador · Baby Shower Lia</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./site.css?v=20261225-3">
 </head>
 <body>
 <div id="loading-screen" class="login-screen"><p role="status">Cargando organizador…</p></div>
@@ -13,7 +13,7 @@
 <main class="admin-main"><header class="admin-header"><div><p class="section-kicker" id="admin-kicker">BABY SHOWER · LIA SHECCID</p><h1 id="page-title">Control de invitados</h1><p id="page-subtitle">Gestiona invitaciones, pases y confirmaciones.</p></div><a href="./" class="outline-button preview-link" target="_blank" rel="noopener noreferrer">Vista previa</a></header><div id="admin-toast" class="admin-toast" role="status" hidden></div>
 <section id="guests-view"><div class="metrics"><article><div class="metric-icon">✉</div><span>Invitaciones</span><strong id="m-guests">0</strong><small id="m-passes">0 pases asignados</small></article><article><div class="metric-icon green">✓</div><span>Asistentes confirmados</span><strong id="m-attending">0</strong><small id="m-yes">0 invitaciones confirmadas</small></article><article><div class="metric-icon amber">◷</div><span>Pendientes</span><strong id="m-pending">0</strong><small>Invitaciones sin respuesta</small></article><article><div class="metric-icon red">×</div><span>No asistirán</span><strong id="m-no">0</strong><small>Invitaciones rechazadas</small></article></div>
 <div class="admin-card"><div class="card-heading"><div><h2>Lista de invitados</h2><p id="guest-count">0 invitaciones</p></div><div class="button-row"><button class="outline-button" id="manage-guest-groups" type="button">Administrar grupos</button><button class="outline-button" id="export">Descargar CSV</button><button class="rose-button" id="new-guest">＋ Nuevo invitado</button></div></div>
-<div class="toolbar"><div class="search-box"><span aria-hidden="true">⌕</span><input id="guest-search" placeholder="Buscar nombre o teléfono" aria-label="Buscar invitados"></div><select id="status-filter" aria-label="Filtrar por estado"><option value="all">Todos los estados</option><option value="pending">Pendientes</option><option value="yes">Confirmados</option><option value="no">No asistirán</option></select><select id="guest-group-filter" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option><option value="unassigned">Sin grupo</option></select><button id="refresh-guests" class="icon-button" title="Actualizar lista" aria-label="Actualizar lista">↻</button></div>
+<div class="toolbar"><div class="search-box"><span aria-hidden="true">⌕</span><input id="guest-search" placeholder="Buscar nombre, teléfono o etiqueta" aria-label="Buscar invitados"></div><select id="status-filter" aria-label="Filtrar por estado"><option value="all">Todos los estados</option><option value="pending">Pendientes</option><option value="yes">Confirmados</option><option value="no">No asistirán</option></select><select id="guest-group-filter" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option><option value="unassigned">Sin grupo</option></select><button id="refresh-guests" class="icon-button" title="Actualizar lista" aria-label="Actualizar lista">↻</button></div>
 <div id="guest-bulk-actions" class="guest-bulk-actions" hidden>
   <strong id="guest-selected-count" role="status">0 invitaciones seleccionadas</strong>
   <div class="guest-bulk-buttons">
@@ -70,7 +70,7 @@
 <div class="settings-save"><span>Los cambios se aplican a todos los enlaces existentes.</span><button type="submit" class="rose-button" id="save-settings">Guardar configuración ✓</button></div>
 </form></section>
 </main></div>
-<div class="modal-backdrop" id="guest-modal" hidden><form class="modal" id="guest-form" aria-labelledby="modal-title"><div class="card-heading"><div><h2 id="modal-title">Nuevo invitado</h2><p>El enlace es único para cada invitación.</p></div><button type="button" id="close-modal" class="icon-button" aria-label="Cerrar">×</button></div><label class="field">Nombre del invitado o familia<input id="edit-name" required maxlength="120" placeholder="Ej. Familia García"></label><label class="field">Teléfono (opcional, con lada)<input id="edit-phone" type="tel" maxlength="40" placeholder="+52 999…"></label><label class="field">Número de pases<input type="number" id="edit-passes" required min="1" max="100" value="1"></label><label class="field">Grupo de invitados<select id="edit-guest-group"><option value="">Sin grupo</option></select></label><div class="guest-gift-setting">
+<div class="modal-backdrop" id="guest-modal" hidden><form class="modal" id="guest-form" aria-labelledby="modal-title"><div class="card-heading"><div><h2 id="modal-title">Nuevo invitado</h2><p>El enlace es único para cada invitación.</p></div><button type="button" id="close-modal" class="icon-button" aria-label="Cerrar">×</button></div><label class="field">Nombre del invitado o familia<input id="edit-name" required maxlength="120" placeholder="Ej. Familia García"></label><label class="field">Etiqueta interna (opcional)<input id="edit-guest-tag" maxlength="80" placeholder="Ej. Tío Jaime" aria-describedby="guest-tag-help"><small id="guest-tag-help">Visible solo en el panel.</small></label><label class="field">Teléfono (opcional, con lada)<input id="edit-phone" type="tel" maxlength="40" placeholder="+52 999…"></label><label class="field">Número de pases<input type="number" id="edit-passes" required min="1" max="100" value="1"></label><label class="field">Grupo de invitados<select id="edit-guest-group"><option value="">Sin grupo</option></select></label><div class="guest-gift-setting">
 <label class="guest-gift-toggle">
   <input type="checkbox" id="edit-gift-visible" aria-describedby="edit-gift-help" checked>
   Mostrar «Regalo por transferencia»
@@ -109,6 +109,6 @@
   <p role="status" class="gift-setting-note" id="guest-groups-status"></p>
   <ul class="guest-groups-list" id="guest-groups-list"></ul>
 </dialog>
-<script type="module" src="./admin.js?v=20261225-2"></script>
+<script type="module" src="./admin.js?v=20261225-3"></script>
 </body>
 </html>

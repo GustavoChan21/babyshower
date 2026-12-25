@@ -481,3 +481,7 @@
 .guest-bulk-delete { color:#912e42; }
 .guest-selection-cell { width:44px; text-align:center; }
 .guest-selection-cell input { width:18px; height:18px; margin:0; accent-color:#a6575e; cursor:pointer; vertical-align:middle; }
+
+/* Identificador interno, visible solo junto al nombre en el panel. */
+.guest-cell .guest-internal-tag { width:fit-content; max-width:100%; padding:1px 7px; border-radius:8px; background:#f1e3f0; color:#62406a; font-weight:700; }
+#guest-tag-help { color:#72534d; font-size:12px; }

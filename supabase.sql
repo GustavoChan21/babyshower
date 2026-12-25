@@ -260,6 +260,11 @@ $$;
 revoke all on function public.lia_move_guests(uuid[],uuid), public.lia_delete_guests(uuid[]) from public, anon, authenticated;
 grant execute on function public.lia_move_guests(uuid[],uuid), public.lia_delete_guests(uuid[]) to authenticated;
 
+-- Etiqueta interna de la lista de invitados. Las funciones públicas solo devuelven el nombre.
+alter table public.lia_guests
+  add column if not exists internal_tag text not null default ''
+  check (char_length(internal_tag) <= 80);
+
 -- Autorizar administrador (crear primero el usuario desde Authentication > Users).
 -- Cambiar el UUID del ejemplo por el UUID auténtico, y ejecutar sólo esa línea:
 -- INSERT INTO lia_private.admins(user_id) VALUES ('00000000-0000-0000-0000-000000000000') ON CONFLICT DO NOTHING;

@@ -68,3 +68,5 @@ Los gastos se muestran agrupados por categoría con sus subtotales de total, pag
 Abre **Control de invitados → Administrar grupos** para crear o renombrar grupos. Cada invitación admite un grupo, que puedes escoger al crearla o editarla. El filtro por grupo muestra las invitaciones, los pases y las personas confirmadas del listado filtrado. El CSV incluye el grupo. Eliminar un grupo deja sus invitaciones en **Sin grupo** y conserva sus enlaces. Los grupos no aparecen en la invitación pública.
 
 Marca casillas en la lista para mover a un grupo, dejar **Sin grupo** o eliminar varias invitaciones. La casilla del encabezado selecciona solo el listado visible; cambiar un filtro limpia la selección. **Limpiar selección** desmarca casillas. **Eliminar invitados** pide confirmación e invalida únicamente los enlaces eliminados.
+
+**Copiar enlace** prepara un texto para compartir con el formato `Invitación Nombre: enlace`. Desde **Nuevo invitado** o **Editar invitado**, puedes guardar una **Etiqueta interna** y buscarla en la lista. La etiqueta no forma parte del nombre público ni del texto copiado.
