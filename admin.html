@@ -122,9 +122,11 @@
    <label class="field">Nota (opcional)<input id="expense-note" maxlength="200"></label>
   </div>
   <label class="field">Etiqueta (opcional)
-    <input id="expense-tag" maxlength="80" list="expense-tag-suggestions" placeholder="Elige una sugerencia o escribe tu etiqueta">
+    <select id="expense-tag"><option value="">Sin etiqueta</option></select>
   </label>
-  <datalist id="expense-tag-suggestions"></datalist>
+  <label class="field" id="expense-custom-tag-field" hidden>Nombre de la nueva etiqueta
+    <input id="expense-custom-tag" maxlength="80">
+  </label>
   <p id="expense-form-error" class="login-notice" role="alert" hidden></p>
   <div class="button-row modal-actions"><button id="cancel-expense" type="button" class="outline-button">Cancelar</button><button id="save-expense" type="submit" class="rose-button">Guardar gasto</button></div>
  </form>
@@ -143,6 +145,6 @@
   <p role="status" class="gift-setting-note" id="guest-groups-status"></p>
   <ul class="guest-groups-list" id="guest-groups-list"></ul>
 </dialog>
-<script type="module" src="./admin.js?v=20261231-1"></script>
+<script type="module" src="./admin.js?v=20261231-3"></script>
 </body>
 </html>

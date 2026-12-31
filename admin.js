@@ -12,7 +12,7 @@ async function accessToken(){const s=state.session;if(!s)throw Error('Inicia ses
 async function api(path,options={}){return request(path,{...options,token:await accessToken()})}
 async function authorize(){if(!await rpc('lia_is_admin',{},await accessToken()))throw Error('Esta cuenta no está autorizada para organizar el evento.')}
 function openLogin(message=''){if(groupDialog.open)groupDialog.close();show('loading-screen',false);show('organizer',false);show('guest-modal',false);show('login-screen',true);txt('login-notice',message);show('login-notice',!!message)}
-async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];state.groups=[];resetGuestSelection();visibleGuestIds=[];updateBulkGuestControls();guestListLoad++;$('guest-group-filter').value='';expenses=[];latestExpenseLoad++;collapsedExpenseCategories.clear();if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
+async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];state.groups=[];resetGuestSelection();visibleGuestIds=[];updateBulkGuestControls();guestListLoad++;$('guest-group-filter').value='';expenses=[];expenseTagCatalog=[];latestExpenseLoad++;collapsedExpenseCategories.clear();if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
 async function openOrganizer(){await authorize();await Promise.all([loadGuests(),loadSettings()]);show('loading-screen',false);show('login-screen',false);show('organizer',true);renderGuests()}
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-button').disabled=true;txt('login-button','Ingresando…');show('login-notice',false);try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('login-email').value.trim(),password:$('login-password').value}});sessionStore(sessionFrom(data));$('login-password').value='';await openOrganizer()}catch(e){sessionStore(null);openLogin(e.message==='Email not confirmed'?'Confirma tu correo de Supabase y vuelve a entrar.':e.message)}finally{$('login-button').disabled=false;txt('login-button','Entrar al panel')}});
 $('logout').addEventListener('click',signOut);
@@ -178,8 +178,15 @@ const money = new Intl.NumberFormat('es-MX', {style:'currency', currency:'MXN'})
 const mxn = cents => money.format(cents / 100);
 const expenseDialog = $('expense-dialog');
 let expenses = [];
+let expenseTagCatalog = [];
 const collapsedExpenseCategories = new Set();
-const expenseTagPresets = ['Dinero apartado', 'Pagado con dinero apartado', 'Se pagará con tarjeta', 'Se pagará con tarjeta y dinero apartado'];
+const expenseTagPresets = [
+  'Dinero apartado',
+  'Pagado con dinero apartado',
+  'Se pagará con tarjeta',
+  'Se pagará con tarjeta y dinero apartado',
+  'Se pagará el día del evento'
+];
 let expenseEditor = null;
 let savingExpense = false;
 let latestExpenseLoad = 0;
@@ -239,9 +246,13 @@ async function loadExpenses() {
   const session = state.session;
   txt('expenses-status', 'Cargando gastos…');
   try {
-    const data = await api('/rest/v1/lia_expenses?select=id,title,total_cents,paid_cents,category,tag,lia_expense_payments(id,amount_cents,paid_on,method,note,created_at,tag)&order=created_at.asc,title.asc');
+    const [data, catalog] = await Promise.all([
+      api('/rest/v1/lia_expenses?select=id,title,total_cents,paid_cents,category,tag,lia_expense_payments(id,amount_cents,paid_on,method,note,created_at,tag)&order=created_at.asc,title.asc'),
+      api('/rest/v1/lia_expense_tags?select=name&order=name.asc').catch(() => null)
+    ]);
     if (loadId !== latestExpenseLoad || !state.session || !session) return;
     expenses = Array.isArray(data) ? data : [];
+    if (Array.isArray(catalog)) expenseTagCatalog = catalog.map(({name}) => name);
     renderExpenses();
   } catch {
     if (loadId === latestExpenseLoad) txt('expenses-status', 'No se pudieron cargar los gastos. Pulsa Actualizar para reintentar.');
@@ -376,9 +387,14 @@ function openExpenseEditor(mode, expense=null, existingPayment=null) {
   expenseEditor = { mode, expense, existingPayment };
   show('expense-amount-field',!tagOnly);
   $('expense-amount').disabled = tagOnly;
-  $('expense-tag').value = existingPayment?.tag || (editingExpense ? expense.tag || '' : '');
-  $('expense-tag-suggestions').replaceChildren(...[...new Set([...expenseTagPresets, ...expenseTags()])]
-    .map(tag => new Option(tag, tag)));
+  const currentTag = existingPayment?.tag || (editingExpense ? expense.tag : '');
+  const tags = [...new Set([...expenseTagPresets, ...expenseTagCatalog, ...expenseTags()])]
+    .sort(expenseCategoryCollator.compare);
+  const tagSelector = $('expense-tag');
+  tagSelector.replaceChildren(new Option('Sin etiqueta', ''),
+    ...tags.map(tag => new Option(tag, 'tag:' + tag)), new Option('＋ Crear nueva etiqueta…', 'new'));
+  tagSelector.value = currentTag ? 'tag:' + currentTag : '';
+  syncCustomTagField();
   show('expense-form-error',false);
   show('expense-payment-fields',payment);
   show('expense-name-field',!payment && !tagOnly);
@@ -399,6 +415,12 @@ function openExpenseEditor(mode, expense=null, existingPayment=null) {
   $('expense-amount').max = payment ? ((expense.total_cents-expense.paid_cents)/100).toFixed(2) : '10000000';
   expenseDialog.showModal();
   $(tagOnly?'expense-tag':payment?'expense-amount':'expense-name').focus();
+}
+
+function syncCustomTagField() {
+  const creating = $('expense-tag').value === 'new';
+  show('expense-custom-tag-field', creating);
+  $('expense-custom-tag').required = creating;
 }
 
 function expenseError(error) {
@@ -435,17 +457,24 @@ $('expense-category').addEventListener('change',()=>{
   syncCustomCategoryField();
   if (!$('expense-custom-category-field').hidden) $('expense-custom-category').focus();
 });
+$('expense-tag').addEventListener('change', () => {
+  syncCustomTagField();
+  if (!$('expense-custom-tag-field').hidden) $('expense-custom-tag').focus();
+});
 for (const id of ['close-expense','cancel-expense']) $(id).addEventListener('click',()=>expenseDialog.close());
 $('expense-form').addEventListener('submit',async event=>{
   event.preventDefault();
   if (!expenseEditor || savingExpense) return;
   const {mode,expense,existingPayment} = expenseEditor;
   const tagOnly = mode === 'payment-tag';
-  const tag = $('expense-tag').value.trim().replace(/\s+/g,' ') || null;
+  const selectedTag = $('expense-tag').value;
+  const creatingTag = selectedTag === 'new';
+  const tag = (creatingTag ? $('expense-custom-tag').value.trim().replace(/\s+/g, ' ') : selectedTag.slice(4)) || null;
   const cents = parseCents($('expense-amount').value);
   const title = $('expense-name').value.trim();
   const payment = mode === 'payment';
   const formError = message => { txt('expense-form-error',message);show('expense-form-error',true); };
+  if (creatingTag && !tag) return formError('Escribe el nombre de la nueva etiqueta.');
   if (!tagOnly && (!cents || (!payment && !title))) return formError('Completa el concepto y un importe válido.');
   const chosen = $('expense-category').value || $('expense-custom-category').value;
   if (!tagOnly && !payment && !chosen.trim()) return formError('Escribe un nombre para la nueva categoría.');

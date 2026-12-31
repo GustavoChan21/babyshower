@@ -65,9 +65,9 @@ Los gastos se muestran agrupados por categoría con sus subtotales de total, pag
 
 Combina los filtros de estado, categoría y etiqueta. **Pendientes** incluye gastos con saldo que ya tienen abonos. Usa **Con abonos** o **Sin abonos** para distinguirlos. Cada categoría muestra el subtotal del listado filtrado. Las cifras superiores siguen mostrando todo el evento.
 
-Puedes escribir una etiqueta o elegir una sugerencia en cada gasto o abono. Para modificar un pago existente, abre su historial y pulsa **Editar etiqueta**. Deja el campo vacío para quitarla. El filtro de etiqueta muestra gastos que coinciden por su propia etiqueta o por la de alguno de sus pagos.
+En un gasto o abono, elige una etiqueta existente o selecciona **Crear nueva etiqueta** y escribe su nombre. Al guardar, la etiqueta nueva queda disponible para otros gastos y abonos. Para modificar un pago existente, abre su historial y pulsa **Editar etiqueta**. Elige **Sin etiqueta** para quitarla del registro. El filtro de etiqueta muestra gastos que coinciden por su propia etiqueta o por la de alguno de sus pagos.
 
-Para actualizar el proyecto existente, ejecuta **supabase-gastos-etiquetas.sql** en el editor SQL de Supabase antes de publicar esta versión. Conserva los gastos y abonos existentes. Si instalas desde cero, ejecuta primero **supabase.sql** y después **supabase-gastos-etiquetas.sql**.
+Para actualizar el proyecto existente, ejecuta **supabase-gastos-etiquetas.sql** en el editor SQL de Supabase antes de publicar esta versión. Conserva los gastos y abonos existentes. Si instalas desde cero, ejecuta primero **supabase.sql** y después **supabase-gastos-etiquetas.sql**. Finalmente, ejecuta **supabase-gastos-catalogo-etiquetas.sql** para habilitar el catálogo reutilizable. En proyectos que ya tienen las columnas de etiquetas, aplica solo la migración del catálogo.
 
 ## Grupos de invitados
 
