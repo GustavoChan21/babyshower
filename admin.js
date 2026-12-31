@@ -12,7 +12,7 @@ async function accessToken(){const s=state.session;if(!s)throw Error('Inicia ses
 async function api(path,options={}){return request(path,{...options,token:await accessToken()})}
 async function authorize(){if(!await rpc('lia_is_admin',{},await accessToken()))throw Error('Esta cuenta no está autorizada para organizar el evento.')}
 function openLogin(message=''){if(groupDialog.open)groupDialog.close();show('loading-screen',false);show('organizer',false);show('guest-modal',false);show('login-screen',true);txt('login-notice',message);show('login-notice',!!message)}
-async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];state.groups=[];resetGuestSelection();visibleGuestIds=[];updateBulkGuestControls();guestListLoad++;$('guest-group-filter').value='';expenses=[];latestExpenseLoad++;if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
+async function signOut(){try{if(state.session)await api('/auth/v1/logout?scope=local',{method:'POST'})}catch{}sessionStore(null);state.guests=[];state.groups=[];resetGuestSelection();visibleGuestIds=[];updateBulkGuestControls();guestListLoad++;$('guest-group-filter').value='';expenses=[];latestExpenseLoad++;collapsedExpenseCategories.clear();if(expenseDialog.open)expenseDialog.close();renderExpenses();settingsLoaded=false;$('guest-rows').replaceChildren();$('settings-form').reset();selectTab('guests');openLogin()}
 async function openOrganizer(){await authorize();await Promise.all([loadGuests(),loadSettings()]);show('loading-screen',false);show('login-screen',false);show('organizer',true);renderGuests()}
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-button').disabled=true;txt('login-button','Ingresando…');show('login-notice',false);try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('login-email').value.trim(),password:$('login-password').value}});sessionStore(sessionFrom(data));$('login-password').value='';await openOrganizer()}catch(e){sessionStore(null);openLogin(e.message==='Email not confirmed'?'Confirma tu correo de Supabase y vuelve a entrar.':e.message)}finally{$('login-button').disabled=false;txt('login-button','Entrar al panel')}});
 $('logout').addEventListener('click',signOut);
@@ -178,6 +178,8 @@ const money = new Intl.NumberFormat('es-MX', {style:'currency', currency:'MXN'})
 const mxn = cents => money.format(cents / 100);
 const expenseDialog = $('expense-dialog');
 let expenses = [];
+const collapsedExpenseCategories = new Set();
+const expenseTagPresets = ['Dinero apartado', 'Pagado con dinero apartado', 'Se pagará con tarjeta', 'Se pagará con tarjeta y dinero apartado'];
 let expenseEditor = null;
 let savingExpense = false;
 let latestExpenseLoad = 0;
@@ -237,7 +239,7 @@ async function loadExpenses() {
   const session = state.session;
   txt('expenses-status', 'Cargando gastos…');
   try {
-    const data = await api('/rest/v1/lia_expenses?select=id,title,total_cents,paid_cents,category,lia_expense_payments(id,amount_cents,paid_on,method,note,created_at)&order=created_at.asc,title.asc');
+    const data = await api('/rest/v1/lia_expenses?select=id,title,total_cents,paid_cents,category,tag,lia_expense_payments(id,amount_cents,paid_on,method,note,created_at,tag)&order=created_at.asc,title.asc');
     if (loadId !== latestExpenseLoad || !state.session || !session) return;
     expenses = Array.isArray(data) ? data : [];
     renderExpenses();
@@ -246,9 +248,25 @@ async function loadExpenses() {
   }
 }
 
+function expenseTags() {
+  const tags = expenses.flatMap(expense => [expense.tag, ...(expense.lia_expense_payments || []).map(payment => payment.tag)]);
+  return [...new Set(tags.filter(Boolean))].sort(expenseCategoryCollator.compare);
+}
+
+function matchesExpenseStatus(expense, status) {
+  const fullyPaid = expense.paid_cents === expense.total_cents;
+  switch (status) {
+    case 'paid': return fullyPaid;
+    case 'pending': return !fullyPaid;
+    case 'partial': return !fullyPaid && expense.paid_cents > 0;
+    case 'unpaid': return !fullyPaid && expense.paid_cents === 0;
+    default: return true;
+  }
+}
+
 function renderExpenses() {
   const list = $('expense-list');
-  const expanded = new Set([...list.querySelectorAll('details[open]')].map(node => node.dataset.expenseId));
+  const expanded = new Set([...list.querySelectorAll('.expense-history[open]')].map(node => node.dataset.expenseId));
   list.replaceChildren();
   const totals = expenseTotals(expenses);
   txt('expenses-total', mxn(totals.total));
@@ -272,20 +290,37 @@ function renderExpenses() {
   const active = groups.has(filter.value) ? filter.value : '';
   filter.replaceChildren(new Option('Todas las categorías',''),...keys.map(key=>new Option(categories.get(key),key)));
   filter.value = active;
-  const visible = active ? groups.get(active) : expenses;
+  const tagFilter = $('expense-tag-filter');
+  const tags = expenseTags();
+  const activeTag = tags.includes(tagFilter.value) ? tagFilter.value : '';
+  tagFilter.replaceChildren(new Option('Todas las etiquetas',''), ...tags.map(tag => new Option(tag, tag)));
+  tagFilter.value = activeTag;
+  const status = $('expense-status-filter').value;
+  const visible = (active ? groups.get(active) : expenses).filter(expense =>
+    matchesExpenseStatus(expense, status) && (!activeTag || expense.tag === activeTag ||
+      (expense.lia_expense_payments || []).some(payment => payment.tag === activeTag)));
+  const visibleIds = new Set(visible.map(expense => expense.id));
   const unpaid = visible.filter(expense => expense.paid_cents < expense.total_cents).length;
-  txt('expenses-status', visible.length ? visible.length + (visible.length === 1 ? ' gasto' : ' gastos') + ' · ' + unpaid + ' con saldo pendiente' : 'Aún no hay gastos registrados.');
+  const emptyMessage = expenses.length ? 'No hay gastos que coincidan con los filtros.' : 'Aún no hay gastos registrados.';
+  txt('expenses-status', visible.length ? visible.length + (visible.length === 1 ? ' gasto' : ' gastos') + ' · ' + unpaid + ' con saldo pendiente' : emptyMessage);
+  for (const id of ['expand-expense-groups', 'collapse-expense-groups']) $(id).disabled = !visible.length;
 
   for (const key of keys) {
-    if (active && key !== active) continue;
-    const group = groups.get(key);
+    const group = groups.get(key).filter(expense => visibleIds.has(expense.id));
+    if (!group.length) continue;
     const groupTotals = expenseTotals(group);
-    const block = el('section','expense-group');
+    const block = el('details','expense-group');
     block.dataset.category = key;
-    const header = el('header','expense-group-header');
+    block.open = !collapsedExpenseCategories.has(key);
+    block.addEventListener('toggle', () => {
+      if (!block.isConnected) return;
+      if (block.open) collapsedExpenseCategories.delete(key);
+      else collapsedExpenseCategories.add(key);
+    });
+    const header = el('summary','expense-group-header');
     const labels = el('div');
     labels.append(el('h3','',categories.get(key)),el('span','',group.length+(group.length===1?' gasto':' gastos')));
-    header.append(labels,expenseAmounts(groupTotals.total,groupTotals.paid));
+    header.append(el('span','expense-group-chevron'), labels, expenseAmounts(groupTotals.total,groupTotals.paid));
     const cards = el('div','expense-group-cards');
     cards.append(...group.map(expense=>expenseCard(expense,expanded)));
     block.append(header,cards);
@@ -318,39 +353,52 @@ function expenseCard(expense, expanded) {
       const values=el('div');
       values.append(el('strong','',mxn(payment.amount_cents)),
         el('span','',[payment.paid_on ? dateLabel(payment.paid_on) : 'Sin fecha',payment.method||'Método sin especificar',payment.note].filter(Boolean).join(' · ')));
-      row.append(values,makeButton('Eliminar abono de '+mxn(payment.amount_cents),'Eliminar abono',()=>removeExpenseRecord(expense,payment)));
+      if (payment.tag) values.append(el('span','expense-tag',payment.tag));
+      const actions = el('div','button-row expense-actions');
+      actions.append(makeButton('Editar etiqueta del abono de '+mxn(payment.amount_cents),'Editar etiqueta',()=>openExpenseEditor('payment-tag',expense,payment)),
+        makeButton('Eliminar abono de '+mxn(payment.amount_cents),'Eliminar abono',()=>removeExpenseRecord(expense,payment)));
+      row.append(values,actions);
       rows.append(row);
     }
     history.append(rows);
   }
-  card.append(header,amounts,controls,history);
+  card.append(header);
+  if (expense.tag) card.append(el('span','expense-tag',expense.tag));
+  card.append(amounts,controls,history);
   return card;
 }
 
-function openExpenseEditor(mode, expense=null) {
+function openExpenseEditor(mode, expense=null, existingPayment=null) {
   $('expense-form').reset();
   const payment = mode === 'payment';
-  expenseEditor = { mode, expense };
+  const tagOnly = mode === 'payment-tag';
+  const editingExpense = mode === 'edit';
+  expenseEditor = { mode, expense, existingPayment };
+  show('expense-amount-field',!tagOnly);
+  $('expense-amount').disabled = tagOnly;
+  $('expense-tag').value = existingPayment?.tag || (editingExpense ? expense.tag || '' : '');
+  $('expense-tag-suggestions').replaceChildren(...[...new Set([...expenseTagPresets, ...expenseTags()])]
+    .map(tag => new Option(tag, tag)));
   show('expense-form-error',false);
   show('expense-payment-fields',payment);
-  show('expense-name-field',!payment);
-  show('expense-category-fields',!payment);
+  show('expense-name-field',!payment && !tagOnly);
+  show('expense-category-fields',!payment && !tagOnly);
   const categories = knownExpenseCategories();
   const selector = $('expense-category');
   selector.replaceChildren(...[...categories.values()].map(label=>new Option(label,label)),new Option('＋ Nueva categoría…',''));
   selector.value = categories.get(categoryKey(expense?.category)) || NO_EXPENSE_CATEGORY;
   syncCustomCategoryField();
   show('expense-dialog-context',Boolean(expense));
-  txt('expense-dialog-context',expense ? expense.title+' · Saldo actual '+mxn(expense.total_cents-expense.paid_cents) : '');
-  txt('expense-dialog-title',payment?'Agregar abono':mode==='edit'?'Editar gasto':'Nuevo gasto');
+  txt('expense-dialog-context',tagOnly ? expense.title+' · Abono de '+mxn(existingPayment.amount_cents) : expense ? expense.title+' · Saldo actual '+mxn(expense.total_cents-expense.paid_cents) : '');
+  txt('expense-dialog-title',tagOnly?'Editar etiqueta del abono':payment?'Agregar abono':editingExpense?'Editar gasto':'Nuevo gasto');
   txt('expense-amount-label',payment?'Monto del abono (MXN)':'Importe total (MXN)');
-  txt('save-expense',payment?'Guardar abono':'Guardar gasto');
-  $('expense-name').required = !payment;
+  txt('save-expense',tagOnly?'Guardar etiqueta':payment?'Guardar abono':'Guardar gasto');
+  $('expense-name').required = !payment && !tagOnly;
   $('expense-name').value = expense && !payment ? expense.title : '';
   $('expense-amount').value = expense && !payment ? (expense.total_cents / 100).toFixed(2) : '';
   $('expense-amount').max = payment ? ((expense.total_cents-expense.paid_cents)/100).toFixed(2) : '10000000';
   expenseDialog.showModal();
-  $(payment?'expense-amount':'expense-name').focus();
+  $(tagOnly?'expense-tag':payment?'expense-amount':'expense-name').focus();
 }
 
 function expenseError(error) {
@@ -377,7 +425,12 @@ async function removeExpenseRecord(expense, payment=null) {
 
 $('new-expense').addEventListener('click',()=>openExpenseEditor('new'));
 $('refresh-expenses').addEventListener('click',loadExpenses);
-$('expense-category-filter').addEventListener('change',renderExpenses);
+for (const id of ['expense-category-filter','expense-status-filter','expense-tag-filter']) $(id).addEventListener('change',renderExpenses);
+for (const [id, open] of [['expand-expense-groups',true],['collapse-expense-groups',false]]) {
+  $(id).addEventListener('click', () => {
+    for (const group of $('expense-list').querySelectorAll('.expense-group')) group.open = open;
+  });
+}
 $('expense-category').addEventListener('change',()=>{
   syncCustomCategoryField();
   if (!$('expense-custom-category-field').hidden) $('expense-custom-category').focus();
@@ -386,14 +439,16 @@ for (const id of ['close-expense','cancel-expense']) $(id).addEventListener('cli
 $('expense-form').addEventListener('submit',async event=>{
   event.preventDefault();
   if (!expenseEditor || savingExpense) return;
-  const {mode,expense} = expenseEditor;
+  const {mode,expense,existingPayment} = expenseEditor;
+  const tagOnly = mode === 'payment-tag';
+  const tag = $('expense-tag').value.trim().replace(/\s+/g,' ') || null;
   const cents = parseCents($('expense-amount').value);
   const title = $('expense-name').value.trim();
   const payment = mode === 'payment';
   const formError = message => { txt('expense-form-error',message);show('expense-form-error',true); };
-  if (!cents || (!payment && !title)) return formError('Completa el concepto y un importe válido.');
+  if (!tagOnly && (!cents || (!payment && !title))) return formError('Completa el concepto y un importe válido.');
   const chosen = $('expense-category').value || $('expense-custom-category').value;
-  if (!payment && !chosen.trim()) return formError('Escribe un nombre para la nueva categoría.');
+  if (!tagOnly && !payment && !chosen.trim()) return formError('Escribe un nombre para la nueva categoría.');
   const category = knownExpenseCategories().get(categoryKey(chosen)) || categoryLabel(chosen);
   if (payment && cents > expense.total_cents-expense.paid_cents) return formError('El abono no puede superar el saldo pendiente.');
   if (mode==='edit' && cents<expense.paid_cents) return formError('El total debe cubrir el importe ya pagado.');
@@ -401,13 +456,15 @@ $('expense-form').addEventListener('submit',async event=>{
   $('save-expense').disabled=true;
   show('expense-form-error',false);
   try {
-    const path = payment ? '/rest/v1/lia_expense_payments' : '/rest/v1/lia_expenses'+(mode==='edit'?'?id=eq.'+encodeURIComponent(expense.id):'');
-    const body = payment ? {expense_id:expense.id,amount_cents:cents,paid_on:$('expense-date').value||null,
-      method:$('expense-method').value,note:$('expense-note').value.trim()} : {title,total_cents:cents,category};
-    await api(path,{method:mode==='edit'?'PATCH':'POST',body});
+    const table = payment || tagOnly ? 'lia_expense_payments' : 'lia_expenses';
+    const recordId = tagOnly ? existingPayment.id : mode === 'edit' ? expense.id : null;
+    const path = '/rest/v1/'+table+(recordId?'?id=eq.'+encodeURIComponent(recordId):'');
+    const body = tagOnly ? {tag} : payment ? {expense_id:expense.id,amount_cents:cents,paid_on:$('expense-date').value||null,
+      method:$('expense-method').value,note:$('expense-note').value.trim(),tag} : {title,total_cents:cents,category,tag};
+    await api(path,{method:recordId?'PATCH':'POST',body});
     expenseDialog.close();
     await loadExpenses();
-    notice(payment?'Abono guardado.':'Gasto guardado.');
+    notice(tagOnly?'Etiqueta guardada.':payment?'Abono guardado.':'Gasto guardado.');
   } catch (error) {
     formError(expenseError(error));
   } finally {

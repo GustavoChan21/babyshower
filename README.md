@@ -61,7 +61,13 @@ En **Configuración → Música y video → Música de fondo**, elige **Audio 3 
 
 En el panel, abre **Gastos** para consultar totales, abonos y saldos en MXN. Usa **Nuevo gasto** para registrar un concepto y **Agregar abono** para un pago. Puedes consultar el historial debajo de cada gasto. Los gastos y pagos están protegidos con las mismas cuentas autorizadas del panel. El ZIP incluye el esquema y no incluye datos financieros ni credenciales.
 
-Los gastos se muestran agrupados por categoría con sus subtotales de total, pagado y saldo. En **Gastos → Nuevo gasto** o **Editar gasto**, elige una categoría o selecciona **Nueva categoría** para crear otra. El filtro cambia el desglose visible y las cifras superiores siguen mostrando todo el evento.
+Los gastos se muestran agrupados por categoría con sus subtotales de total, pagado y saldo. En **Gastos → Nuevo gasto** o **Editar gasto**, elige una categoría o selecciona **Nueva categoría** para crear otra. Pulsa el encabezado de una categoría para expandirla o colapsarla. Los botones **Expandir categorías** y **Colapsar categorías** actúan sobre las categorías visibles.
+
+Combina los filtros de estado, categoría y etiqueta. **Pendientes** incluye gastos con saldo que ya tienen abonos. Usa **Con abonos** o **Sin abonos** para distinguirlos. Cada categoría muestra el subtotal del listado filtrado. Las cifras superiores siguen mostrando todo el evento.
+
+Puedes escribir una etiqueta o elegir una sugerencia en cada gasto o abono. Para modificar un pago existente, abre su historial y pulsa **Editar etiqueta**. Deja el campo vacío para quitarla. El filtro de etiqueta muestra gastos que coinciden por su propia etiqueta o por la de alguno de sus pagos.
+
+Para actualizar el proyecto existente, ejecuta **supabase-gastos-etiquetas.sql** en el editor SQL de Supabase antes de publicar esta versión. Conserva los gastos y abonos existentes. Si instalas desde cero, ejecuta primero **supabase.sql** y después **supabase-gastos-etiquetas.sql**.
 
 ## Grupos de invitados
 
